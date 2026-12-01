@@ -12,7 +12,7 @@ import (
 )
 
 func TestEnableDocUIDefaultRoute(t *testing.T) {
-	router := httpx.NewRouter(httpx.WithPathPrefix("/api/v1"))
+	router := httpx.NewStdRouter(httpx.WithPathPrefix("/api/v1"))
 	server := NewServer(router, ServerConfig{Title: "Users API"})
 	server.Get("/users", testHandler("users")).Spec(Spec{Summary: "List users"})
 
@@ -42,7 +42,7 @@ func TestEnableDocUIDefaultRoute(t *testing.T) {
 }
 
 func TestEnableDocUICustomRoute(t *testing.T) {
-	router := httpx.NewRouter()
+	router := httpx.NewStdRouter()
 	server := NewServer(router, ServerConfig{Title: "Ping"})
 
 	server.EnableDocUI("/reference/")

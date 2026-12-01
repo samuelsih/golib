@@ -58,7 +58,7 @@ type createUserModel struct {
 }
 
 func TestAPIServerOpenAPI(t *testing.T) {
-	router := httpx.NewRouter(httpx.WithPathPrefix("/api/v1"))
+	router := httpx.NewStdRouter(httpx.WithPathPrefix("/api/v1"))
 	server := NewServer(router, ServerConfig{
 		Title:   "Users API",
 		Version: "2.0.0",
@@ -145,7 +145,7 @@ func TestAPIServerOpenAPI(t *testing.T) {
 }
 
 func TestAPIServerAutoPathParameterAndDefaults(t *testing.T) {
-	router := httpx.NewRouter()
+	router := httpx.NewStdRouter()
 	server := NewServer(router, ServerConfig{Title: "Files"})
 
 	server.Get("/files/{path...}", testHandler("file")).Spec(Spec{})
@@ -177,7 +177,7 @@ type nullableModel struct {
 }
 
 func TestNullableSchemas(t *testing.T) {
-	router := httpx.NewRouter()
+	router := httpx.NewStdRouter()
 	server := NewServer(router, ServerConfig{Title: "Null"})
 
 	server.Post("/things", testHandler("")).Spec(Spec{Body: SpecBody[nullableModel]()})
@@ -194,7 +194,7 @@ func TestNullableSchemas(t *testing.T) {
 }
 
 func TestAPIServerServeHTTP(t *testing.T) {
-	router := httpx.NewRouter()
+	router := httpx.NewStdRouter()
 	server := NewServer(router, ServerConfig{Title: "Ping"})
 	server.Get("/ping", testHandler("pong")).Spec(Spec{})
 
@@ -206,7 +206,7 @@ func TestAPIServerServeHTTP(t *testing.T) {
 }
 
 func TestNewServerInsideRouterGroup(t *testing.T) {
-	router := httpx.NewRouter()
+	router := httpx.NewStdRouter()
 
 	router.GroupPrefix("/api", func(r *httpx.Router) {
 		server := NewServer(r, ServerConfig{Title: "Grouped"})
@@ -219,7 +219,7 @@ func TestNewServerInsideRouterGroup(t *testing.T) {
 }
 
 func TestOpenAPIErrors(t *testing.T) {
-	router := httpx.NewRouter()
+	router := httpx.NewStdRouter()
 	server := NewServer(router, ServerConfig{})
 
 	server.Get("/users/{id}", testHandler("")).Spec(Spec{
@@ -234,7 +234,7 @@ func TestOpenAPIErrors(t *testing.T) {
 }
 
 func TestNestedAndEmbeddedSchemas(t *testing.T) {
-	router := httpx.NewRouter()
+	router := httpx.NewStdRouter()
 	server := NewServer(router, ServerConfig{Title: "Articles"})
 
 	server.Post("/articles", testHandler("")).Spec(Spec{
@@ -301,7 +301,7 @@ func TestBodySpecOptions(t *testing.T) {
 }
 
 func TestSpecBodyPointerSchema(t *testing.T) {
-	router := httpx.NewRouter()
+	router := httpx.NewStdRouter()
 	server := NewServer(router, ServerConfig{Title: "Bodies"})
 
 	server.Post("/users", testHandler("")).Spec(Spec{Body: SpecBody[*createUserModel]()})
@@ -321,7 +321,7 @@ func TestSpecBodyPointerSchema(t *testing.T) {
 }
 
 func TestAPIServerDocumentMarshal(t *testing.T) {
-	router := httpx.NewRouter()
+	router := httpx.NewStdRouter()
 	server := NewServer(router, ServerConfig{Title: "Users"})
 	server.Get("/users/{id}", testHandler("")).Spec(Spec{
 		Params:    SpecParams[getUserParams](),
@@ -334,7 +334,7 @@ func TestAPIServerDocumentMarshal(t *testing.T) {
 }
 
 func TestAPIServerSecuritySchemes(t *testing.T) {
-	server := NewServer(httpx.NewRouter(), ServerConfig{
+	server := NewServer(httpx.NewStdRouter(), ServerConfig{
 		Title: "API",
 		SecuritySchemes: map[string]RefT[SecurityScheme]{
 			"cookieAuth": {

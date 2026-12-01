@@ -23,7 +23,7 @@ type exampleListParams struct {
 // ExampleNewServer registers documented routes on an httpx router and builds
 // the OpenAPI document. Handlers keep the plain httpx.Handler signature.
 func ExampleNewServer() {
-	router := httpx.NewRouter(httpx.WithPathPrefix("/api/v1"))
+	router := httpx.NewStdRouter(httpx.WithPathPrefix("/api/v1"))
 	server := NewServer(router, ServerConfig{
 		Title:   "Users API",
 		Version: "1.0.0",
