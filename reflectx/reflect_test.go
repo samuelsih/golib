@@ -291,6 +291,75 @@ func TestIndirect(t *testing.T) {
 	assert.Nil(t, Indirect(nil))
 }
 
+func TestIndirectValue(t *testing.T) {
+	n := 42
+	ptr := &n
+	ptrPtr := &ptr
+	nilPtr := (*int)(nil)
+
+	tests := []struct {
+		name  string
+		value reflect.Value
+		want  int
+		ok    bool
+	}{
+		{name: "value", value: reflect.ValueOf(n), want: n, ok: true},
+		{name: "pointer", value: reflect.ValueOf(ptr), want: n, ok: true},
+		{name: "double pointer", value: reflect.ValueOf(ptrPtr), want: n, ok: true},
+		{name: "nil pointer", value: reflect.ValueOf(nilPtr), ok: false},
+		{name: "invalid", value: reflect.Value{}, ok: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := IndirectValue(tt.value)
+			assert.Equal(t, ok, tt.ok)
+
+			if !ok {
+				assert.False(t, got.IsValid())
+				return
+			}
+
+			assert.Equal(t, got.Interface(), tt.want)
+		})
+	}
+}
+
+func TestStructValue(t *testing.T) {
+	type user struct{ Name string }
+
+	u := user{Name: "ada"}
+	ptr := &u
+	nilPtr := (*user)(nil)
+
+	tests := []struct {
+		name  string
+		input any
+		want  any
+		ok    bool
+	}{
+		{name: "struct", input: u, want: u, ok: true},
+		{name: "pointer", input: ptr, want: u, ok: true},
+		{name: "nil pointer", input: nilPtr, ok: false},
+		{name: "non struct", input: 42, ok: false},
+		{name: "nil", input: nil, ok: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := StructValue(tt.input)
+			assert.Equal(t, ok, tt.ok)
+
+			if !ok {
+				assert.False(t, got.IsValid())
+				return
+			}
+
+			assert.Equal(t, got.Interface(), tt.want)
+		})
+	}
+}
+
 func TestJSONFieldOf(t *testing.T) {
 	type tagged struct {
 		Named    string `json:"named"`

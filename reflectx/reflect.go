@@ -9,6 +9,16 @@ import (
 	"time"
 )
 
+// StructValue removes leading pointers from v and reports whether it holds a struct.
+func StructValue(v any) (reflect.Value, bool) {
+	rv, ok := IndirectValue(reflect.ValueOf(v))
+	if !ok || rv.Kind() != reflect.Struct {
+		return reflect.Value{}, false
+	}
+
+	return rv, true
+}
+
 // IsEmptyValue check if reflect value has zero value based on its type.
 func IsEmptyValue(v reflect.Value) bool {
 	switch v.Kind() {
@@ -216,6 +226,19 @@ func Indirect(t reflect.Type) reflect.Type {
 	}
 
 	return t
+}
+
+// IndirectValue removes leading pointers from v and reports false for invalid or nil values.
+func IndirectValue(v reflect.Value) (reflect.Value, bool) {
+	for v.IsValid() && v.Kind() == reflect.Pointer {
+		if v.IsNil() {
+			return reflect.Value{}, false
+		}
+
+		v = v.Elem()
+	}
+
+	return v, v.IsValid()
 }
 
 // JSONField is the parsed json tag of a struct field.
