@@ -291,6 +291,37 @@ func IndirectValue(v reflect.Value) (reflect.Value, bool) {
 	return v, v.IsValid()
 }
 
+// IndirectValueAlloc dereferences leading pointers from v, allocating nil
+// pointers when they are settable. It reports false for invalid values and nil
+// pointers that cannot be set.
+func IndirectValueAlloc(v reflect.Value) (reflect.Value, bool) {
+	for v.IsValid() && v.Kind() == reflect.Pointer {
+		if v.IsNil() {
+			if !v.CanSet() {
+				return reflect.Value{}, false
+			}
+
+			v.Set(reflect.New(v.Type().Elem()))
+		}
+
+		v = v.Elem()
+	}
+
+	return v, v.IsValid()
+}
+
+// IsByteSlices reports whether v, after removing leading pointers, is a slice
+// of bytes. Named byte slice types are included.
+func IsByteSlices(v reflect.Value) bool {
+	if !v.IsValid() {
+		return false
+	}
+
+	t := Indirect(v.Type())
+
+	return t.Kind() == reflect.Slice && t.Elem().Kind() == reflect.Uint8
+}
+
 // JSONField is the parsed json tag of a struct field.
 type JSONField struct {
 	Name string

@@ -325,6 +325,81 @@ func TestIndirectValue(t *testing.T) {
 	}
 }
 
+func TestIsByteSlices(t *testing.T) {
+	type blob []byte
+
+	var nilBytes []byte
+
+	tests := []struct {
+		name  string
+		value reflect.Value
+		want  bool
+	}{
+		{name: "bytes", value: reflect.ValueOf([]byte("abc")), want: true},
+		{name: "nil bytes", value: reflect.ValueOf(nilBytes), want: true},
+		{name: "named bytes", value: reflect.ValueOf(blob("abc")), want: true},
+		{name: "pointer to bytes", value: reflect.ValueOf(&[]byte{}), want: true},
+		{name: "pointer to named bytes", value: reflect.ValueOf(&blob{}), want: true},
+		{name: "double pointer to bytes", value: reflect.ValueOf(new(*[]byte)), want: true},
+		{name: "nil pointer to bytes", value: reflect.ValueOf((*[]byte)(nil)), want: true},
+		{name: "byte slice slice", value: reflect.ValueOf([][]byte{}), want: false},
+		{name: "int slice", value: reflect.ValueOf([]int{}), want: false},
+		{name: "byte array", value: reflect.ValueOf([3]byte{}), want: false},
+		{name: "string", value: reflect.ValueOf("abc"), want: false},
+		{name: "invalid", value: reflect.Value{}, want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, IsByteSlices(tt.value), tt.want)
+		})
+	}
+}
+
+func TestIndirectValueAlloc(t *testing.T) {
+	t.Run("allocates nil pointer", func(t *testing.T) {
+		var p *int
+
+		got, ok := IndirectValueAlloc(reflect.ValueOf(&p).Elem())
+		assert.True(t, ok)
+		assert.Equal(t, got.Kind(), reflect.Int)
+		assert.True(t, got.CanSet())
+
+		got.SetInt(7)
+		assert.Equal(t, *p, 7)
+	})
+
+	t.Run("allocates inner nil pointer", func(t *testing.T) {
+		var inner *int
+		outer := &inner
+
+		got, ok := IndirectValueAlloc(reflect.ValueOf(outer).Elem())
+		assert.True(t, ok)
+		assert.Equal(t, got.Kind(), reflect.Int)
+		assert.True(t, inner != nil)
+	})
+
+	t.Run("nil not settable", func(t *testing.T) {
+		var p *int
+
+		got, ok := IndirectValueAlloc(reflect.ValueOf(p))
+		assert.False(t, ok)
+		assert.False(t, got.IsValid())
+	})
+
+	t.Run("non pointer", func(t *testing.T) {
+		got, ok := IndirectValueAlloc(reflect.ValueOf(42))
+		assert.True(t, ok)
+		assert.Equal(t, got.Interface(), 42)
+	})
+
+	t.Run("invalid", func(t *testing.T) {
+		got, ok := IndirectValueAlloc(reflect.Value{})
+		assert.False(t, ok)
+		assert.False(t, got.IsValid())
+	})
+}
+
 func TestStructValue(t *testing.T) {
 	type user struct{ Name string }
 

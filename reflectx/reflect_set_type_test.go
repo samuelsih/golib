@@ -125,6 +125,12 @@ func TestSetValue(t *testing.T) {
 		assert.Equal(t, got, 42)
 	})
 
+	t.Run("byte slice", func(t *testing.T) {
+		var got []byte
+		assert.NoError(t, SetValue(reflect.ValueOf(&got).Elem(), []byte("something")))
+		assert.Equal(t, got, []byte("something"))
+	})
+
 	t.Run("bool", func(t *testing.T) {
 		var got bool
 		assert.NoError(t, SetValue(reflect.ValueOf(&got).Elem(), true))
