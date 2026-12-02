@@ -5,5 +5,5 @@ go 1.27.0
 require (
 	github.com/guregu/null/v6 v6.0.0
 	github.com/samuelsih/golib/httpx v1.8.0
-	github.com/samuelsih/golib/reflectx v1.4.0
+	github.com/samuelsih/golib/reflectx v1.6.0
 )

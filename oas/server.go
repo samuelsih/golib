@@ -2,7 +2,9 @@ package oas
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"reflect"
 
@@ -140,14 +142,6 @@ func bind(r *http.Request, dst any) error {
 			}
 		}
 
-		if name, ok := reflectx.GetTagValueAs[string](sf, "form"); ok {
-			if raw := r.PostFormValue(name); raw != "" {
-				if err := reflectx.SetValue(fv, raw); err != nil {
-					return fmt.Errorf("oas: form %q: %w", name, err)
-				}
-			}
-		}
-
 		if name, ok := reflectx.GetTagValueAs[string](sf, "header"); ok {
 			if raw := r.Header.Get(name); raw != "" {
 				if err := reflectx.SetValue(fv, raw); err != nil {
@@ -164,14 +158,96 @@ func bind(r *http.Request, dst any) error {
 			}
 		}
 
-		if parse, ok := reflectx.GetTagValueAs[string](sf, "parse"); ok && parse == "json" {
-			defer r.Body.Close()
+		if parse, ok := reflectx.GetTagValueAs[string](sf, "parse"); ok {
+			switch parse {
+			case "json":
+				defer r.Body.Close()
+				if err := json.UnmarshalRead(r.Body, fv.Addr().Interface()); err != nil {
+					return fmt.Errorf("oas: decode json body: %w", err)
+				}
+			case "form":
+				form, ok := reflectx.IndirectValueAlloc(fv)
+				if !ok || form.Kind() != reflect.Struct {
+					break
+				}
 
-			if err := json.UnmarshalRead(r.Body, fv.Addr().Interface()); err != nil {
-				return fmt.Errorf("oas: decode json body: %w", err)
+				formType := form.Type()
+				for j := range formType.NumField() {
+					sf := formType.Field(j)
+					fv := form.Field(j)
+					if !fv.CanSet() {
+						continue
+					}
+
+					name, ok := reflectx.GetTagValueAs[string](sf, "form")
+					if !ok {
+						continue
+					}
+
+					if err := bindFormValue(r, fv, name); err != nil {
+						return err
+					}
+				}
+			case "raw":
+				defer r.Body.Close()
+
+				data, err := io.ReadAll(r.Body)
+				if err != nil {
+					return fmt.Errorf("oas: read raw body: %w", err)
+				}
+
+				if err := reflectx.SetValue(fv, data); err != nil {
+					return fmt.Errorf("oas: raw body: %w", err)
+				}
 			}
 		}
 	}
 
 	return nil
+}
+
+func bindFormValue(r *http.Request, fv reflect.Value, name string) error {
+	if reflectx.IsByteSlices(fv) {
+		data, err := formFileBytes(r, name)
+		if err != nil {
+			return err
+		}
+
+		if err := reflectx.SetValue(fv, data); err != nil {
+			return fmt.Errorf("oas: form file %q: %w", name, err)
+		}
+
+		return nil
+	}
+
+	raw := r.PostFormValue(name)
+	if raw == "" {
+		return nil
+	}
+
+	if err := reflectx.SetValue(fv, raw); err != nil {
+		return fmt.Errorf("oas: form %q: %w", name, err)
+	}
+
+	return nil
+}
+
+func formFileBytes(r *http.Request, name string) ([]byte, error) {
+	f, _, err := r.FormFile(name)
+	if errors.Is(err, http.ErrMissingFile) || errors.Is(err, http.ErrNotMultipart) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("oas: form file %q: %w", name, err)
+	}
+
+	defer f.Close()
+
+	data, err := io.ReadAll(f)
+	if err != nil {
+		return nil, fmt.Errorf("oas: read form file %q: %w", name, err)
+	}
+
+	return data, nil
 }

@@ -1,6 +1,8 @@
 package oas
 
 import (
+	"bytes"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -86,9 +88,12 @@ func TestBind(t *testing.T) {
 
 func TestBindForm(t *testing.T) {
 	type formRequest struct {
-		Name  string   `form:"name"`
-		Age   int      `form:"age"`
-		Limit null.Int `form:"limit"`
+		Body struct {
+			Page  int      `form:"page"`
+			Name  string   `form:"name"`
+			Age   int      `form:"age"`
+			Limit null.Int `form:"limit"`
+		} `parse:"form"`
 	}
 
 	r := New(Info{Title: "Test API"})
@@ -103,7 +108,7 @@ func TestBindForm(t *testing.T) {
 	req := httptest.NewRequest(
 		http.MethodPost,
 		"/form?name=query-should-be-ignored",
-		strings.NewReader("name=Ada&age=36&limit=10"),
+		strings.NewReader("name=Ada&age=36&limit=10&page=2"),
 	)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
@@ -114,9 +119,91 @@ func TestBindForm(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 
-	want := formRequest{Name: "Ada", Age: 36, Limit: null.IntFrom(10)}
+	want := formRequest{}
+	want.Body.Page = 2
+	want.Body.Name = "Ada"
+	want.Body.Age = 36
+	want.Body.Limit = null.IntFrom(10)
+
 	if got != want {
 		t.Fatalf("data = %#v, want %#v", got, want)
+	}
+}
+
+func TestBindMultipart(t *testing.T) {
+	type uploadRequest struct {
+		Body struct {
+			Name string `form:"name"`
+			File []byte `form:"file"`
+		} `parse:"form"`
+	}
+
+	r := New(Info{Title: "Test API"})
+
+	var got uploadRequest
+
+	r.Post("/upload", func(c Ctx[uploadRequest]) (EmptyResp, error) {
+		got = c.Data()
+		return EmptyResp{}, nil
+	})
+
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	if err := mw.WriteField("name", "Ada"); err != nil {
+		t.Fatal(err)
+	}
+	part, err := mw.CreateFormFile("file", "a.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := part.Write([]byte("file-content")); err != nil {
+		t.Fatal(err)
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/upload", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if got.Body.Name != "Ada" {
+		t.Fatalf("Name = %q, want %q", got.Body.Name, "Ada")
+	}
+	if string(got.Body.File) != "file-content" {
+		t.Fatalf("File = %q, want %q", got.Body.File, "file-content")
+	}
+}
+
+func TestBindRaw(t *testing.T) {
+	type rawRequest struct {
+		Body []byte `parse:"raw"`
+	}
+
+	r := New(Info{Title: "Test API"})
+
+	var got rawRequest
+
+	r.Post("/raw", func(c Ctx[rawRequest]) (EmptyResp, error) {
+		got = c.Data()
+		return EmptyResp{}, nil
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/raw", strings.NewReader("raw payload"))
+
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if string(got.Body) != "raw payload" {
+		t.Fatalf("Body = %q, want %q", got.Body, "raw payload")
 	}
 }
 

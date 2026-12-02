@@ -4,5 +4,5 @@ github.com/samuelsih/golib/assert v1.0.1 h1:hXSDCb+oRsDrg/Am3y3A6jJFh0e+xM6lVECH
 github.com/samuelsih/golib/assert v1.0.1/go.mod h1:9yYI+VycQpOXxesjPv5lVJQr4ORr2Ig/qCRNrpwdhf8=
 github.com/samuelsih/golib/httpx v1.8.0 h1:JKwkI3hRN25HoZY+w3BJOEH9/ShcrPmhhHza/MP8msA=
 github.com/samuelsih/golib/httpx v1.8.0/go.mod h1:egYo7M/4CmKtIPZj40NnkftF+/DyEv42WaKfvOQCwfQ=
-github.com/samuelsih/golib/reflectx v1.4.0 h1:9Ehw9dlEwkc/IY0C6RjKBZ5TMN6/DWw457Tvw2KKa38=
-github.com/samuelsih/golib/reflectx v1.4.0/go.mod h1:GLJJ68qwvK+T13bGWOLDPZpWpS0EiPF2HeeFdbgjZMw=
+github.com/samuelsih/golib/reflectx v1.6.0 h1:Z4iYO6vwhyvMNpKL+7n8dSRFW0efXLFoO3RahOOyYjI=
+github.com/samuelsih/golib/reflectx v1.6.0/go.mod h1:GLJJ68qwvK+T13bGWOLDPZpWpS0EiPF2HeeFdbgjZMw=
