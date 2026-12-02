@@ -220,12 +220,16 @@ func bindFormValue(r *http.Request, fv reflect.Value, name string) error {
 		return nil
 	}
 
-	raw := r.PostFormValue(name)
-	if raw == "" {
+	formValue := r.PostFormValue(name)
+	if formValue == "" {
+		formValue = r.FormValue(name)
+	}
+
+	if formValue == "" {
 		return nil
 	}
 
-	if err := reflectx.SetValue(fv, raw); err != nil {
+	if err := reflectx.SetValue(fv, formValue); err != nil {
 		return fmt.Errorf("oas: form %q: %w", name, err)
 	}
 
