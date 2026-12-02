@@ -112,11 +112,31 @@ func TestSetValueString(t *testing.T) {
 
 func TestSetValue(t *testing.T) {
 	type namedInt int
+	type namedBytes []byte
 
 	t.Run("string delegates to parser", func(t *testing.T) {
 		var got int
 		assert.NoError(t, SetValue(reflect.ValueOf(&got).Elem(), "42"))
 		assert.Equal(t, got, 42)
+	})
+
+	t.Run("byte slice from string", func(t *testing.T) {
+		var got []byte
+		assert.NoError(t, SetValue(reflect.ValueOf(&got).Elem(), "something"))
+		assert.Equal(t, got, []byte("something"))
+	})
+
+	t.Run("named byte slice from string", func(t *testing.T) {
+		var got namedBytes
+		assert.NoError(t, SetValue(reflect.ValueOf(&got).Elem(), "something"))
+		assert.Equal(t, got, namedBytes("something"))
+	})
+
+	t.Run("byte slice pointer from string", func(t *testing.T) {
+		var got *[]byte
+		assert.NoError(t, SetValue(reflect.ValueOf(&got).Elem(), "something"))
+		assert.NotNil(t, got)
+		assert.Equal(t, *got, []byte("something"))
 	})
 
 	t.Run("assignable", func(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strconv"
 	"time"
+	"unsafe"
 )
 
 // SetValueString parses raw into v. It supports encoding.TextUnmarshaler,
@@ -151,6 +152,23 @@ func SetValue[T any](v reflect.Value, raw T) error {
 		default:
 			return fmt.Errorf("reflectx: cannot set %s from nil", v.Type())
 		}
+	}
+
+	if IsByteSlices(v) {
+		target, ok := IndirectValueAlloc(v)
+		if !ok {
+			return fmt.Errorf("reflectx: cannot set %s from []byte", v.Type())
+		}
+
+		if rv.Kind() == reflect.String {
+			s := rv.String()
+			b := unsafe.Slice(unsafe.StringData(s), len(s))
+			target.SetBytes(b)
+			return nil
+		}
+
+		target.SetBytes(rv.Bytes())
+		return nil
 	}
 
 	if rv.Kind() == reflect.String {
