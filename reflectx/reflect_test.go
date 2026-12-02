@@ -467,6 +467,55 @@ func tagValue[T any](sf reflect.StructField, key string) T {
 	return value
 }
 
+func TestAllTags(t *testing.T) {
+	type tagged struct {
+		Full    string `json:"full" path:"id" description:"User id" required:"true"`
+		Spaced  string `query:"q" description:"a b c"`
+		Escaped string `description:"say \"hi\"" json:"escaped"`
+		NoTag   string
+		Empty   string    `json:""`
+		Time    time.Time `json:"at" time:"unix"`
+	}
+
+	field := func(t *testing.T, name string) reflect.StructField {
+		t.Helper()
+
+		sf, ok := reflect.TypeFor[tagged]().FieldByName(name)
+		if !ok {
+			t.Fatalf("field %q not found", name)
+		}
+
+		return sf
+	}
+
+	tests := []struct {
+		name  string
+		field string
+		want  []string
+	}{
+		{name: "multiple", field: "Full", want: []string{"json", "path", "description", "required"}},
+		{name: "spaces in value", field: "Spaced", want: []string{"query", "description"}},
+		{name: "escaped quote", field: "Escaped", want: []string{"description", "json"}},
+		{name: "no tag", field: "NoTag"},
+		{name: "empty value", field: "Empty", want: []string{"json"}},
+		{name: "custom key", field: "Time", want: []string{"json", "time"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, AllTags(field(t, tt.field)), tt.want)
+		})
+	}
+
+	t.Run("duplicate key", func(t *testing.T) {
+		assert.Equal(t, AllTags(reflect.StructField{Tag: `json:"a" json:"b" fill:"c"`}), []string{"json", "fill"})
+	})
+
+	t.Run("malformed stops", func(t *testing.T) {
+		assert.Equal(t, AllTags(reflect.StructField{Tag: `json:"broken" malformed`}), []string{"json"})
+	})
+}
+
 func TestGetTagValueAsPresence(t *testing.T) {
 	type tagged struct {
 		Count int `env:"42"`

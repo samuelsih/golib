@@ -4,6 +4,7 @@ import (
 	"encoding"
 	"net/url"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -217,6 +218,55 @@ func GetTagValueAs[T any](sf reflect.StructField, key string) (T, bool) {
 	}
 
 	return out, true
+}
+
+// AllTags returns the distinct tag keys of sf in the order they appear.
+func AllTags(sf reflect.StructField) []string {
+	var (
+		keys []string
+		tag  = string(sf.Tag)
+	)
+
+	for tag != "" {
+		tag = strings.TrimLeft(tag, " ")
+
+		start := strings.Index(tag, `:"`)
+		if start <= 0 {
+			break
+		}
+
+		key := tag[:start]
+		if strings.ContainsAny(key, " :\"") {
+			break
+		}
+
+		value := tag[start+2:]
+		end := -1
+
+		for i := 0; i < len(value); i++ {
+			if value[i] == '\\' {
+				i++
+				continue
+			}
+
+			if value[i] == '"' {
+				end = i
+				break
+			}
+		}
+
+		if end < 0 {
+			break
+		}
+
+		if !slices.Contains(keys, key) {
+			keys = append(keys, key)
+		}
+
+		tag = value[end+1:]
+	}
+
+	return keys
 }
 
 // Indirect returns t with every leading pointer level removed.
