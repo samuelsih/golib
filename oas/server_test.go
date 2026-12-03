@@ -41,7 +41,7 @@ func TestBind(t *testing.T) {
 		c.W().Header().Set("x-request-id", "req-1")
 
 		return JSONResp[bindResponse]{Body: bindResponse{Name: c.Data().Body.Name}}, nil
-	})
+	}, Op{})
 
 	req := httptest.NewRequest(
 		http.MethodPost,
@@ -103,7 +103,7 @@ func TestBindForm(t *testing.T) {
 	r.Post("/form", func(c Ctx[formRequest]) (EmptyResp, error) {
 		got = c.Data()
 		return EmptyResp{}, nil
-	})
+	}, Op{})
 
 	req := httptest.NewRequest(
 		http.MethodPost,
@@ -145,7 +145,7 @@ func TestBindMultipart(t *testing.T) {
 	r.Post("/upload", func(c Ctx[uploadRequest]) (EmptyResp, error) {
 		got = c.Data()
 		return EmptyResp{}, nil
-	})
+	}, Op{})
 
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
@@ -192,7 +192,7 @@ func TestBindRaw(t *testing.T) {
 	r.Post("/raw", func(c Ctx[rawRequest]) (EmptyResp, error) {
 		got = c.Data()
 		return EmptyResp{}, nil
-	})
+	}, Op{})
 
 	req := httptest.NewRequest(http.MethodPost, "/raw", strings.NewReader("raw payload"))
 
@@ -228,7 +228,7 @@ func testResponse[T Responder](t *testing.T, response T, wantBody, wantType stri
 	r := New(Info{Title: "Test API"})
 	r.Get("/", func(Ctx[struct{}]) (T, error) {
 		return response, nil
-	})
+	}, Op{})
 
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))

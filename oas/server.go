@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"reflect"
 
+	"github.com/guregu/null/v6"
 	"github.com/samuelsih/golib/httpx"
 	"github.com/samuelsih/golib/reflectx"
 )
@@ -41,39 +42,54 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	r.r.ServeHTTP(w, req)
 }
 
-// Get registers a GET route.
-func (r *Router) Get[I any, O Responder](path string, fn func(Ctx[I]) (O, error)) {
+// OpenAPI returns the OpenAPI document with all registered operations.
+func (r *Router) OpenAPI() (OpenAPI, error) {
+	doc := r.oapi
+	doc.OpenAPI = "3.1.0"
+
+	return doc, nil
+}
+
+// Get registers a documented GET route.
+func (r *Router) Get[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Op) {
 	r.r.Get(path, bindHandler(fn))
+	r.setOperation(path, http.MethodGet, op)
 }
 
-// Post registers a POST route.
-func (r *Router) Post[I any, O Responder](path string, fn func(Ctx[I]) (O, error)) {
+// Post registers a documented POST route.
+func (r *Router) Post[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Op) {
 	r.r.Post(path, bindHandler(fn))
+	r.setOperation(path, http.MethodPost, op)
 }
 
-// Put registers a PUT route.
-func (r *Router) Put[I any, O Responder](path string, fn func(Ctx[I]) (O, error)) {
+// Put registers a documented PUT route.
+func (r *Router) Put[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Op) {
 	r.r.Put(path, bindHandler(fn))
+	r.setOperation(path, http.MethodPut, op)
 }
 
-// Patch registers a PATCH route.
-func (r *Router) Patch[I any, O Responder](path string, fn func(Ctx[I]) (O, error)) {
+// Patch registers a documented PATCH route.
+func (r *Router) Patch[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Op) {
 	r.r.Patch(path, bindHandler(fn))
+	r.setOperation(path, http.MethodPatch, op)
 }
 
-// Delete registers a DELETE route.
-func (r *Router) Delete[I any, O Responder](path string, fn func(Ctx[I]) (O, error)) {
+// Delete registers a documented DELETE route.
+func (r *Router) Delete[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Op) {
 	r.r.Delete(path, bindHandler(fn))
+	r.setOperation(path, http.MethodDelete, op)
 }
 
-// Head registers a HEAD route.
-func (r *Router) Head[I any, O Responder](path string, fn func(Ctx[I]) (O, error)) {
+// Head registers a documented HEAD route.
+func (r *Router) Head[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Op) {
 	r.r.Head(path, bindHandler(fn))
+	r.setOperation(path, http.MethodHead, op)
 }
 
-// Options registers an OPTIONS route.
-func (r *Router) Options[I any, O Responder](path string, fn func(Ctx[I]) (O, error)) {
+// Options registers a documented OPTIONS route.
+func (r *Router) Options[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Op) {
 	r.r.Options(path, bindHandler(fn))
+	r.setOperation(path, http.MethodOptions, op)
 }
 
 // Connect registers a CONNECT route.
@@ -81,14 +97,51 @@ func (r *Router) Connect[I any, O Responder](path string, fn func(Ctx[I]) (O, er
 	r.r.Connect(path, bindHandler(fn))
 }
 
-// Trace registers a TRACE route.
-func (r *Router) Trace[I any, O Responder](path string, fn func(Ctx[I]) (O, error)) {
+// Trace registers a documented TRACE route.
+func (r *Router) Trace[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Op) {
 	r.r.Trace(path, bindHandler(fn))
+	r.setOperation(path, http.MethodTrace, op)
 }
 
 // Query registers a QUERY route.
 func (r *Router) Query[I any, O Responder](path string, fn func(Ctx[I]) (O, error)) {
 	r.r.Query(path, bindHandler(fn))
+}
+
+func (r *Router) setOperation(path, method string, op Op) {
+	if r.oapi.Paths == nil {
+		r.oapi.Paths = Paths{}
+	}
+
+	item, ok := r.oapi.Paths[path]
+	if !ok || item.Value == nil {
+		item = RefT[PathItem]{Value: &PathItem{}}
+	}
+
+	value := null.ValueFrom(op.OpenAPIOperation())
+
+	switch method {
+	case http.MethodGet:
+		item.Value.Get = value
+	case http.MethodPost:
+		item.Value.Post = value
+	case http.MethodPut:
+		item.Value.Put = value
+	case http.MethodPatch:
+		item.Value.Patch = value
+	case http.MethodDelete:
+		item.Value.Delete = value
+	case http.MethodHead:
+		item.Value.Head = value
+	case http.MethodOptions:
+		item.Value.Options = value
+	case http.MethodTrace:
+		item.Value.Trace = value
+	default:
+		return
+	}
+
+	r.oapi.Paths[path] = item
 }
 
 func bindHandler[I any, O Responder](fn func(Ctx[I]) (O, error)) httpx.ReterHandlerFunc {
