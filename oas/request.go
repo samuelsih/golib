@@ -13,6 +13,11 @@ import (
 	"uuid"
 )
 
+// Transformer used by the request data struct to insert from the http.Request.
+type Transformer interface {
+	Transform(*http.Request) error
+}
+
 // JSONError is implemented by the structured errors returned by DecodeJSON.
 // Use errors.As/errors.AsType to inspect a specific error type.
 type JSONError interface {
@@ -142,6 +147,75 @@ func DecodeJSON[T any](r *http.Request, dst T) error {
 	return nil
 }
 
+func PathValueTime(r *http.Request, name, format string) (time.Time, error) {
+	raw := r.PathValue(name)
+	if raw == "" {
+		return time.Time{}, nil
+	}
+
+	return time.Parse(format, raw)
+}
+
+func PathValueUint(r *http.Request, name string) (uint, error) {
+	raw := r.PathValue(name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseUint(raw, 10, strconv.IntSize)
+	if err != nil {
+		return 0, err
+	}
+
+	return uint(v), nil
+}
+
+func PathValueFloat32(r *http.Request, name string) (float32, error) {
+	raw := r.PathValue(name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseFloat(raw, 32)
+	if err != nil {
+		return 0, err
+	}
+
+	return float32(v), nil
+}
+
+func PathValueFloat64(r *http.Request, name string) (float64, error) {
+	raw := r.PathValue(name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	return strconv.ParseFloat(raw, 64)
+}
+
+func PathValueUint32(r *http.Request, name string) (uint32, error) {
+	raw := r.PathValue(name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseUint(raw, 10, 32)
+	if err != nil {
+		return 0, err
+	}
+
+	return uint32(v), nil
+}
+
+func PathValueUint64(r *http.Request, name string) (uint64, error) {
+	raw := r.PathValue(name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	return strconv.ParseUint(raw, 10, 64)
+}
+
 func QueryParam(r *http.Request, name string) string {
 	return r.URL.Query().Get(name)
 }
@@ -187,6 +261,66 @@ func QueryParamInt64(r *http.Request, name string) (int64, error) {
 	return strconv.ParseInt(raw, 10, 64)
 }
 
+func QueryParamUint(r *http.Request, name string) (uint, error) {
+	raw := QueryParam(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseUint(raw, 10, strconv.IntSize)
+	if err != nil {
+		return 0, err
+	}
+
+	return uint(v), nil
+}
+
+func QueryParamFloat32(r *http.Request, name string) (float32, error) {
+	raw := QueryParam(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseFloat(raw, 32)
+	if err != nil {
+		return 0, err
+	}
+
+	return float32(v), nil
+}
+
+func QueryParamFloat64(r *http.Request, name string) (float64, error) {
+	raw := QueryParam(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	return strconv.ParseFloat(raw, 64)
+}
+
+func QueryParamUint32(r *http.Request, name string) (uint32, error) {
+	raw := QueryParam(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseUint(raw, 10, 32)
+	if err != nil {
+		return 0, err
+	}
+
+	return uint32(v), nil
+}
+
+func QueryParamUint64(r *http.Request, name string) (uint64, error) {
+	raw := QueryParam(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	return strconv.ParseUint(raw, 10, 64)
+}
+
 func QueryParamUUID(r *http.Request, name string) (uuid.UUID, error) {
 	raw := QueryParam(r, name)
 	if raw == "" {
@@ -194,6 +328,15 @@ func QueryParamUUID(r *http.Request, name string) (uuid.UUID, error) {
 	}
 
 	return uuid.Parse(raw)
+}
+
+func QueryParamTime(r *http.Request, name, format string) (time.Time, error) {
+	raw := QueryParam(r, name)
+	if raw == "" {
+		return time.Time{}, nil
+	}
+
+	return time.Parse(format, raw)
 }
 
 func FormValue(r *http.Request, name string) string {
@@ -246,6 +389,66 @@ func FormValueInt64(r *http.Request, name string) (int64, error) {
 	return strconv.ParseInt(raw, 10, 64)
 }
 
+func FormValueUint(r *http.Request, name string) (uint, error) {
+	raw := FormValue(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseUint(raw, 10, strconv.IntSize)
+	if err != nil {
+		return 0, err
+	}
+
+	return uint(v), nil
+}
+
+func FormValueFloat32(r *http.Request, name string) (float32, error) {
+	raw := FormValue(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseFloat(raw, 32)
+	if err != nil {
+		return 0, err
+	}
+
+	return float32(v), nil
+}
+
+func FormValueFloat64(r *http.Request, name string) (float64, error) {
+	raw := FormValue(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	return strconv.ParseFloat(raw, 64)
+}
+
+func FormValueUint32(r *http.Request, name string) (uint32, error) {
+	raw := FormValue(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseUint(raw, 10, 32)
+	if err != nil {
+		return 0, err
+	}
+
+	return uint32(v), nil
+}
+
+func FormValueUint64(r *http.Request, name string) (uint64, error) {
+	raw := FormValue(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	return strconv.ParseUint(raw, 10, 64)
+}
+
 func FormValueUUID(r *http.Request, name string) (uuid.UUID, error) {
 	raw := FormValue(r, name)
 	if raw == "" {
@@ -253,6 +456,15 @@ func FormValueUUID(r *http.Request, name string) (uuid.UUID, error) {
 	}
 
 	return uuid.Parse(raw)
+}
+
+func FormValueTime(r *http.Request, name, format string) (time.Time, error) {
+	raw := FormValue(r, name)
+	if raw == "" {
+		return time.Time{}, nil
+	}
+
+	return time.Parse(format, raw)
 }
 
 func Cookie(r *http.Request, name string) string {
@@ -303,6 +515,66 @@ func CookieInt64(r *http.Request, name string) (int64, error) {
 	}
 
 	return strconv.ParseInt(raw, 10, 64)
+}
+
+func CookieUint(r *http.Request, name string) (uint, error) {
+	raw := Cookie(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseUint(raw, 10, strconv.IntSize)
+	if err != nil {
+		return 0, err
+	}
+
+	return uint(v), nil
+}
+
+func CookieFloat32(r *http.Request, name string) (float32, error) {
+	raw := Cookie(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseFloat(raw, 32)
+	if err != nil {
+		return 0, err
+	}
+
+	return float32(v), nil
+}
+
+func CookieFloat64(r *http.Request, name string) (float64, error) {
+	raw := Cookie(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	return strconv.ParseFloat(raw, 64)
+}
+
+func CookieUint32(r *http.Request, name string) (uint32, error) {
+	raw := Cookie(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseUint(raw, 10, 32)
+	if err != nil {
+		return 0, err
+	}
+
+	return uint32(v), nil
+}
+
+func CookieUint64(r *http.Request, name string) (uint64, error) {
+	raw := Cookie(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	return strconv.ParseUint(raw, 10, 64)
 }
 
 func CookieUUID(r *http.Request, name string) (uuid.UUID, error) {
@@ -368,6 +640,66 @@ func GetRespHeaderInt64(w http.ResponseWriter, name string) (int64, error) {
 	return strconv.ParseInt(raw, 10, 64)
 }
 
+func GetRespHeaderUint(w http.ResponseWriter, name string) (uint, error) {
+	raw := GetRespHeader(w, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseUint(raw, 10, strconv.IntSize)
+	if err != nil {
+		return 0, err
+	}
+
+	return uint(v), nil
+}
+
+func GetRespHeaderFloat32(w http.ResponseWriter, name string) (float32, error) {
+	raw := GetRespHeader(w, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseFloat(raw, 32)
+	if err != nil {
+		return 0, err
+	}
+
+	return float32(v), nil
+}
+
+func GetRespHeaderFloat64(w http.ResponseWriter, name string) (float64, error) {
+	raw := GetRespHeader(w, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	return strconv.ParseFloat(raw, 64)
+}
+
+func GetRespHeaderUint32(w http.ResponseWriter, name string) (uint32, error) {
+	raw := GetRespHeader(w, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseUint(raw, 10, 32)
+	if err != nil {
+		return 0, err
+	}
+
+	return uint32(v), nil
+}
+
+func GetRespHeaderUint64(w http.ResponseWriter, name string) (uint64, error) {
+	raw := GetRespHeader(w, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	return strconv.ParseUint(raw, 10, 64)
+}
+
 func GetRespHeaderUUID(w http.ResponseWriter, name string) (uuid.UUID, error) {
 	raw := GetRespHeader(w, name)
 	if raw == "" {
@@ -400,6 +732,26 @@ func SetRespHeaderInt32(w http.ResponseWriter, name string, value int32) {
 
 func SetRespHeaderInt64(w http.ResponseWriter, name string, value int64) {
 	SetRespHeader(w, name, strconv.FormatInt(value, 10))
+}
+
+func SetRespHeaderUint(w http.ResponseWriter, name string, value uint) {
+	SetRespHeader(w, name, strconv.FormatUint(uint64(value), 10))
+}
+
+func SetRespHeaderFloat32(w http.ResponseWriter, name string, value float32) {
+	SetRespHeader(w, name, strconv.FormatFloat(float64(value), 'g', -1, 32))
+}
+
+func SetRespHeaderFloat64(w http.ResponseWriter, name string, value float64) {
+	SetRespHeader(w, name, strconv.FormatFloat(value, 'g', -1, 64))
+}
+
+func SetRespHeaderUint32(w http.ResponseWriter, name string, value uint32) {
+	SetRespHeader(w, name, strconv.FormatUint(uint64(value), 10))
+}
+
+func SetRespHeaderUint64(w http.ResponseWriter, name string, value uint64) {
+	SetRespHeader(w, name, strconv.FormatUint(value, 10))
 }
 
 func SetRespHeaderStringer(w http.ResponseWriter, name string, value fmt.Stringer) {
@@ -455,6 +807,66 @@ func GetReqHeaderInt64(r *http.Request, name string) (int64, error) {
 	return strconv.ParseInt(raw, 10, 64)
 }
 
+func GetReqHeaderUint(r *http.Request, name string) (uint, error) {
+	raw := GetReqHeader(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseUint(raw, 10, strconv.IntSize)
+	if err != nil {
+		return 0, err
+	}
+
+	return uint(v), nil
+}
+
+func GetReqHeaderFloat32(r *http.Request, name string) (float32, error) {
+	raw := GetReqHeader(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseFloat(raw, 32)
+	if err != nil {
+		return 0, err
+	}
+
+	return float32(v), nil
+}
+
+func GetReqHeaderFloat64(r *http.Request, name string) (float64, error) {
+	raw := GetReqHeader(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	return strconv.ParseFloat(raw, 64)
+}
+
+func GetReqHeaderUint32(r *http.Request, name string) (uint32, error) {
+	raw := GetReqHeader(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseUint(raw, 10, 32)
+	if err != nil {
+		return 0, err
+	}
+
+	return uint32(v), nil
+}
+
+func GetReqHeaderUint64(r *http.Request, name string) (uint64, error) {
+	raw := GetReqHeader(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	return strconv.ParseUint(raw, 10, 64)
+}
+
 func GetReqHeaderUUID(r *http.Request, name string) (uuid.UUID, error) {
 	raw := GetReqHeader(r, name)
 	if raw == "" {
@@ -487,6 +899,26 @@ func SetReqHeaderInt32(r *http.Request, name string, value int32) {
 
 func SetReqHeaderInt64(r *http.Request, name string, value int64) {
 	SetReqHeader(r, name, strconv.FormatInt(value, 10))
+}
+
+func SetReqHeaderUint(r *http.Request, name string, value uint) {
+	SetReqHeader(r, name, strconv.FormatUint(uint64(value), 10))
+}
+
+func SetReqHeaderFloat32(r *http.Request, name string, value float32) {
+	SetReqHeader(r, name, strconv.FormatFloat(float64(value), 'g', -1, 32))
+}
+
+func SetReqHeaderFloat64(r *http.Request, name string, value float64) {
+	SetReqHeader(r, name, strconv.FormatFloat(value, 'g', -1, 64))
+}
+
+func SetReqHeaderUint32(r *http.Request, name string, value uint32) {
+	SetReqHeader(r, name, strconv.FormatUint(uint64(value), 10))
+}
+
+func SetReqHeaderUint64(r *http.Request, name string, value uint64) {
+	SetReqHeader(r, name, strconv.FormatUint(value, 10))
 }
 
 func SetReqHeaderStringer(r *http.Request, name string, value fmt.Stringer) {

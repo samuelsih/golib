@@ -46,6 +46,96 @@ func TestPropertyRequestFuncs(t *testing.T) {
 			want:     "limit, err := oas.FormValueInt64(req, \"limit\")\nif err != nil {\n\treturn err\n}\nr.Limit = limit",
 		},
 		{
+			name:     "path uint",
+			property: NewProperty("Value", types.Typ[types.Uint], ValueType{kind: KindUint}, FieldTag{Type: TagTypePath, Value: "value"}),
+			want:     "value, err := oas.PathValueUint(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
+		},
+		{
+			name:     "path float32",
+			property: NewProperty("Value", types.Typ[types.Float32], ValueType{kind: KindFloat32}, FieldTag{Type: TagTypePath, Value: "value"}),
+			want:     "value, err := oas.PathValueFloat32(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
+		},
+		{
+			name:     "path float64",
+			property: NewProperty("Value", types.Typ[types.Float64], ValueType{kind: KindFloat64}, FieldTag{Type: TagTypePath, Value: "value"}),
+			want:     "value, err := oas.PathValueFloat64(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
+		},
+		{
+			name:     "path uint32",
+			property: NewProperty("Value", types.Typ[types.Uint32], ValueType{kind: KindUint32}, FieldTag{Type: TagTypePath, Value: "value"}),
+			want:     "value, err := oas.PathValueUint32(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
+		},
+		{
+			name:     "path uint64",
+			property: NewProperty("Value", types.Typ[types.Uint64], ValueType{kind: KindUint64}, FieldTag{Type: TagTypePath, Value: "value"}),
+			want:     "value, err := oas.PathValueUint64(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
+		},
+		{
+			name:     "query uint",
+			property: NewProperty("Count", types.Typ[types.Uint], ValueType{kind: KindUint}, FieldTag{Type: TagTypeQuery, Value: "count"}),
+			want:     "count, err := oas.QueryParamUint(req, \"count\")\nif err != nil {\n\treturn err\n}\nr.Count = count",
+		},
+		{
+			name:     "query uint32",
+			property: NewProperty("Count", types.Typ[types.Uint32], ValueType{kind: KindUint32}, FieldTag{Type: TagTypeQuery, Value: "count"}),
+			want:     "count, err := oas.QueryParamUint32(req, \"count\")\nif err != nil {\n\treturn err\n}\nr.Count = count",
+		},
+		{
+			name:     "header float64",
+			property: NewProperty("Ratio", types.Typ[types.Float64], ValueType{kind: KindFloat64}, FieldTag{Type: TagTypeHeader, Value: "ratio"}),
+			want:     "ratio, err := oas.GetReqHeaderFloat64(req, \"ratio\")\nif err != nil {\n\treturn err\n}\nr.Ratio = ratio",
+		},
+		{
+			name:     "cookie float32",
+			property: NewProperty("Ratio", types.Typ[types.Float32], ValueType{kind: KindFloat32}, FieldTag{Type: TagTypeCookie, Value: "ratio"}),
+			want:     "ratio, err := oas.CookieFloat32(req, \"ratio\")\nif err != nil {\n\treturn err\n}\nr.Ratio = ratio",
+		},
+		{
+			name:     "form uint64",
+			property: NewProperty("Count", types.Typ[types.Uint64], ValueType{kind: KindUint64}, FieldTag{Type: TagTypeForm, Value: "count"}),
+			want:     "count, err := oas.FormValueUint64(req, \"count\")\nif err != nil {\n\treturn err\n}\nr.Count = count",
+		},
+		{
+			name:     "path time",
+			property: NewProperty("StartAt", nil, ValueType{kind: KindTime}, FieldTag{Type: TagTypePath, Value: "start_at", TimeFormat: "time.RFC3339"}),
+			want:     "startAt, err := oas.PathValueTime(req, \"start_at\", time.RFC3339)\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
+		},
+		{
+			name:     "query time",
+			property: NewProperty("StartAt", nil, ValueType{kind: KindTime}, FieldTag{Type: TagTypeQuery, Value: "start_at", TimeFormat: "time.RFC3339"}),
+			want:     "startAt, err := oas.QueryParamTime(req, \"start_at\", time.RFC3339)\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
+		},
+		{
+			name:     "header time raw",
+			property: NewProperty("StartAt", nil, ValueType{kind: KindTime}, FieldTag{Type: TagTypeHeader, Value: "start_at", TimeFormatRaw: "2006-01-02"}),
+			want:     "startAt, err := oas.GetReqHeaderTime(req, \"start_at\", \"2006-01-02\")\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
+		},
+		{
+			name:     "cookie time raw",
+			property: NewProperty("StartAt", nil, ValueType{kind: KindTime}, FieldTag{Type: TagTypeCookie, Value: "start_at", TimeFormatRaw: "2006-01-02"}),
+			want:     "startAt, err := oas.CookieTime(req, \"start_at\", \"2006-01-02\")\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
+		},
+		{
+			name:     "form time",
+			property: NewProperty("StartAt", nil, ValueType{kind: KindTime}, FieldTag{Type: TagTypeForm, Value: "start_at", TimeFormat: "time.RFC3339"}),
+			want:     "startAt, err := oas.FormValueTime(req, \"start_at\", time.RFC3339)\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
+		},
+		{
+			name:     "pointer time",
+			property: NewProperty("StartAt", nil, ValueType{kind: KindTime, pointer: true}, FieldTag{Type: TagTypeQuery, Value: "start_at", TimeFormat: "time.RFC3339"}),
+			want:     "startAt, err := oas.QueryParamTime(req, \"start_at\", time.RFC3339)\nif err != nil {\n\treturn err\n}\nr.StartAt = &startAt",
+		},
+		{
+			name:     "time missing format",
+			property: NewProperty("StartAt", nil, ValueType{kind: KindTime}, FieldTag{Type: TagTypeQuery, Value: "start_at"}),
+			want:     "// oas: StartAt requires timeFormat or timeFormatRaw",
+		},
+		{
+			name:     "time both formats",
+			property: NewProperty("StartAt", nil, ValueType{kind: KindTime}, FieldTag{Type: TagTypeQuery, Value: "start_at", TimeFormat: "time.RFC3339", TimeFormatRaw: "2006-01-02"}),
+			want:     "startAt, err := oas.QueryParamTime(req, \"start_at\", time.RFC3339)\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
+		},
+		{
 			name:     "unsupported tag",
 			property: NewProperty("Field", types.Typ[types.String], ValueType{kind: KindString}, FieldTag{Type: TagType("json"), Value: "field"}),
 			want:     `// oas: unsupported tag "json" for Field`,
@@ -127,7 +217,13 @@ func TestValueType(t *testing.T) {
 		{kind: KindInt, suffix: "Int", hasError: true},
 		{kind: KindInt32, suffix: "Int32", hasError: true},
 		{kind: KindInt64, suffix: "Int64", hasError: true},
+		{kind: KindUint, suffix: "Uint", hasError: true},
+		{kind: KindUint32, suffix: "Uint32", hasError: true},
+		{kind: KindUint64, suffix: "Uint64", hasError: true},
+		{kind: KindFloat32, suffix: "Float32", hasError: true},
+		{kind: KindFloat64, suffix: "Float64", hasError: true},
 		{kind: KindUUID, suffix: "UUID", hasError: true},
+		{kind: KindTime, suffix: "Time", hasError: true},
 	}
 
 	for _, test := range tests {
@@ -147,6 +243,9 @@ func TestMakeValueType(t *testing.T) {
 	uuidPkg := types.NewPackage("uuid", "uuid")
 	uuidType := types.NewNamed(types.NewTypeName(token.NoPos, uuidPkg, "UUID", nil), types.NewStruct(nil, nil), nil)
 
+	timePkg := types.NewPackage("time", "time")
+	timeType := types.NewNamed(types.NewTypeName(token.NoPos, timePkg, "Time", nil), types.NewStruct(nil, nil), nil)
+
 	tests := []struct {
 		name string
 		typ  types.Type
@@ -158,6 +257,31 @@ func TestMakeValueType(t *testing.T) {
 			name: "string",
 			typ:  types.Typ[types.String],
 			want: ValueType{kind: KindString},
+		},
+		{
+			name: "uint",
+			typ:  types.Typ[types.Uint],
+			want: ValueType{kind: KindUint},
+		},
+		{
+			name: "uint32",
+			typ:  types.Typ[types.Uint32],
+			want: ValueType{kind: KindUint32},
+		},
+		{
+			name: "uint64",
+			typ:  types.Typ[types.Uint64],
+			want: ValueType{kind: KindUint64},
+		},
+		{
+			name: "float32",
+			typ:  types.Typ[types.Float32],
+			want: ValueType{kind: KindFloat32},
+		},
+		{
+			name: "float64",
+			typ:  types.Typ[types.Float64],
+			want: ValueType{kind: KindFloat64},
 		},
 		{
 			name: "pointer int",
@@ -176,6 +300,11 @@ func TestMakeValueType(t *testing.T) {
 			want: ValueType{kind: KindUUID},
 		},
 		{
+			name: "time.Time",
+			typ:  timeType,
+			want: ValueType{kind: KindTime},
+		},
+		{
 			name: "fallback expression",
 			expr: ast.NewIdent("int"),
 			want: ValueType{kind: KindInt},
@@ -190,6 +319,8 @@ func TestMakeValueType(t *testing.T) {
 
 	assert.True(t, IsUUID(uuidType))
 	assert.False(t, IsUUID(idType))
+	assert.True(t, IsTime(timeType))
+	assert.False(t, IsTime(idType))
 	assert.Equal(t, Qualifier(localPkg)(localPkg), "")
 	assert.Equal(t, Qualifier(localPkg)(uuidPkg), "uuid")
 	assert.Equal(t, Qualifier(localPkg)(nil), "")
@@ -205,7 +336,12 @@ func TestValueKindFrom(t *testing.T) {
 		{basic: types.Int, want: KindInt},
 		{basic: types.Int32, want: KindInt32},
 		{basic: types.Int64, want: KindInt64},
-		{basic: types.Float64, want: KindOther},
+		{basic: types.Uint, want: KindUint},
+		{basic: types.Uint32, want: KindUint32},
+		{basic: types.Uint64, want: KindUint64},
+		{basic: types.Float32, want: KindFloat32},
+		{basic: types.Float64, want: KindFloat64},
+		{basic: types.Uintptr, want: KindOther},
 	}
 
 	for _, test := range basicTests {
@@ -221,10 +357,17 @@ func TestValueKindFrom(t *testing.T) {
 		{expr: ast.NewIdent("int"), want: KindInt},
 		{expr: ast.NewIdent("int32"), want: KindInt32},
 		{expr: ast.NewIdent("int64"), want: KindInt64},
+		{expr: ast.NewIdent("uint"), want: KindUint},
+		{expr: ast.NewIdent("uint32"), want: KindUint32},
+		{expr: ast.NewIdent("uint64"), want: KindUint64},
+		{expr: ast.NewIdent("float32"), want: KindFloat32},
+		{expr: ast.NewIdent("float64"), want: KindFloat64},
 		{expr: ast.NewIdent("UUID"), want: KindUUID},
 		{expr: &ast.SelectorExpr{X: ast.NewIdent("uuid"), Sel: ast.NewIdent("UUID")}, want: KindUUID},
+		{expr: &ast.SelectorExpr{X: ast.NewIdent("time"), Sel: ast.NewIdent("Time")}, want: KindTime},
+		{expr: &ast.SelectorExpr{X: ast.NewIdent("other"), Sel: ast.NewIdent("Time")}, want: KindOther},
 		{expr: &ast.StarExpr{X: ast.NewIdent("int")}, want: KindInt},
-		{expr: ast.NewIdent("float64"), want: KindOther},
+		{expr: ast.NewIdent("uintptr"), want: KindOther},
 	}
 
 	for _, test := range exprTests {

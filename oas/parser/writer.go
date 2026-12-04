@@ -14,6 +14,7 @@ import (
 
 const (
 	httpImport = "net/http"
+	timeImport = "time"
 	oasImport  = "github.com/samuelsih/golib/oas"
 )
 
@@ -177,6 +178,16 @@ func MissingImports(file *ast.File, generated string) ([]string, error) {
 		}
 
 		missing = append(missing, httpImport)
+	}
+
+	if strings.Contains(generated, "time.") {
+		if name, ok := imports[timeImport]; !ok || name != "time" {
+			if ok {
+				return nil, fmt.Errorf("import %q has alias %q, want %q", timeImport, name, "time")
+			}
+
+			missing = append(missing, timeImport)
+		}
 	}
 
 	if strings.Contains(generated, "oas.") {

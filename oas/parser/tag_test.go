@@ -50,6 +50,29 @@ func TestParseFieldTag(t *testing.T) {
 			ok:   true,
 		},
 		{
+			name: "query with time format",
+			raw:  `query:"created_at" timeFormat:"time.RFC3339"`,
+			want: FieldTag{Type: TagTypeQuery, Value: "created_at", TimeFormat: "time.RFC3339"},
+			ok:   true,
+		},
+		{
+			name: "cookie with raw time format",
+			raw:  `cookie:"session" timeFormatRaw:"2006-01-02"`,
+			want: FieldTag{Type: TagTypeCookie, Value: "session", TimeFormatRaw: "2006-01-02"},
+			ok:   true,
+		},
+		{
+			name: "both time formats",
+			raw:  `query:"at" timeFormat:"time.RFC3339" timeFormatRaw:"2006-01-02"`,
+			want: FieldTag{Type: TagTypeQuery, Value: "at", TimeFormat: "time.RFC3339", TimeFormatRaw: "2006-01-02"},
+			ok:   true,
+		},
+		{
+			name: "time format without binding tag",
+			raw:  `timeFormat:"time.RFC3339"`,
+			want: FieldTag{},
+		},
+		{
 			name: "skip unsupported tags",
 			raw:  `json:"name" validate:"required" query:"page"`,
 			want: FieldTag{Type: TagTypeQuery, Value: "page"},
@@ -94,6 +117,49 @@ func TestParseFieldTag(t *testing.T) {
 			tag, ok := ParseFieldTag(test.raw)
 			assert.Equal(t, ok, test.ok)
 			assert.Equal(t, tag, test.want)
+		})
+	}
+}
+
+func TestFieldTagTimeLayout(t *testing.T) {
+	tests := []struct {
+		name string
+		tag  FieldTag
+		want string
+		ok   bool
+	}{
+		{name: "missing"},
+		{
+			name: "time constant",
+			tag:  FieldTag{TimeFormat: "time.RFC3339"},
+			want: "time.RFC3339",
+			ok:   true,
+		},
+		{
+			name: "local constant",
+			tag:  FieldTag{TimeFormat: "layout"},
+			want: "layout",
+			ok:   true,
+		},
+		{
+			name: "raw layout",
+			tag:  FieldTag{TimeFormatRaw: "2006-01-02"},
+			want: `"2006-01-02"`,
+			ok:   true,
+		},
+		{
+			name: "time format wins",
+			tag:  FieldTag{TimeFormat: "time.RFC3339", TimeFormatRaw: "2006-01-02"},
+			want: "time.RFC3339",
+			ok:   true,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			layout, ok := test.tag.TimeLayout()
+			assert.Equal(t, ok, test.ok)
+			assert.Equal(t, layout, test.want)
 		})
 	}
 }

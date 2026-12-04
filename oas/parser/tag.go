@@ -2,7 +2,7 @@ package parser
 
 import (
 	"reflect"
-	"slices"
+	"strconv"
 
 	"github.com/samuelsih/golib/reflectx"
 )
@@ -48,10 +48,30 @@ func (t TagType) Reader() (string, bool) {
 	}
 }
 
+const (
+	timeFormatTag    = "timeFormat"
+	timeFormatRawTag = "timeFormatRaw"
+)
+
 // FieldTag is the binding tag of a struct field.
 type FieldTag struct {
-	Type  TagType
-	Value string
+	Type          TagType
+	Value         string
+	TimeFormat    string
+	TimeFormatRaw string
+}
+
+// TimeLayout returns the time.Parse layout expression for the tag.
+func (t FieldTag) TimeLayout() (string, bool) {
+	if t.TimeFormat != "" {
+		return t.TimeFormat, true
+	}
+
+	if t.TimeFormatRaw != "" {
+		return strconv.Quote(t.TimeFormatRaw), true
+	}
+
+	return "", false
 }
 
 // ParseFieldTag returns the first binding tag in raw.
@@ -61,8 +81,9 @@ func ParseFieldTag(raw string) (FieldTag, bool) {
 	}
 
 	field := reflect.StructField{Tag: reflect.StructTag(raw)}
+	var tag FieldTag
 
-	for key := range slices.Values(reflectx.AllTags(field)) {
+	for _, key := range reflectx.AllTags(field) {
 		typ := TagType(key)
 		if !typ.IsKnown() {
 			continue
@@ -73,8 +94,22 @@ func ParseFieldTag(raw string) (FieldTag, bool) {
 			continue
 		}
 
-		return FieldTag{Type: typ, Value: value}, true
+		tag.Type = typ
+		tag.Value = value
+		break
 	}
 
-	return FieldTag{}, false
+	if tag.Type == "" {
+		return FieldTag{}, false
+	}
+
+	if format, ok := reflectx.GetTagValueAs[string](field, timeFormatTag); ok {
+		tag.TimeFormat = format
+	}
+
+	if format, ok := reflectx.GetTagValueAs[string](field, timeFormatRawTag); ok {
+		tag.TimeFormatRaw = format
+	}
+
+	return tag, true
 }

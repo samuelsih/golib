@@ -85,6 +85,20 @@ func (p Property) RequestFuncFor(tag TagType) RequestFunc {
 	}
 
 	if tag == TagTypePath {
+		if p.value.kind == KindTime {
+			format, ok := p.tag.TimeLayout()
+			if !ok {
+				return CommentFunc("oas: %s requires timeFormat or timeFormatRaw", p.FieldName)
+			}
+
+			return p.Bind(p.value, fmt.Sprintf("oas.PathValueTime(req, %q, %s)", p.ParamName, format))
+		}
+
+		switch p.value.kind {
+		case KindUint, KindFloat32, KindFloat64, KindUint32, KindUint64:
+			return p.Bind(p.value, fmt.Sprintf("oas.PathValue%s(req, %q)", p.value.Suffix(), p.ParamName))
+		}
+
 		return p.Bind(p.value, fmt.Sprintf("req.PathValue(%q)", p.ParamName))
 	}
 
@@ -95,6 +109,15 @@ func (p Property) RequestFuncFor(tag TagType) RequestFunc {
 
 	if p.value.kind == KindOther {
 		return CommentFunc("oas: unsupported type %s for %s", p.TypeName(), p.FieldName)
+	}
+
+	if p.value.kind == KindTime {
+		format, ok := p.tag.TimeLayout()
+		if !ok {
+			return CommentFunc("oas: %s requires timeFormat or timeFormatRaw", p.FieldName)
+		}
+
+		return p.Bind(p.value, fmt.Sprintf("%sTime(req, %q, %s)", base, p.ParamName, format))
 	}
 
 	call := fmt.Sprintf("%s%s(req, %q)", base, p.value.Suffix(), p.ParamName)
@@ -175,7 +198,13 @@ const (
 	KindInt
 	KindInt32
 	KindInt64
+	KindUint
+	KindUint32
+	KindUint64
+	KindFloat32
+	KindFloat64
 	KindUUID
+	KindTime
 )
 
 // ValueType describes how a Go value is read and assigned.
@@ -197,8 +226,20 @@ func (v ValueType) Suffix() string {
 		return "Int32"
 	case KindInt64:
 		return "Int64"
+	case KindUint:
+		return "Uint"
+	case KindUint32:
+		return "Uint32"
+	case KindUint64:
+		return "Uint64"
+	case KindFloat32:
+		return "Float32"
+	case KindFloat64:
+		return "Float64"
 	case KindUUID:
 		return "UUID"
+	case KindTime:
+		return "Time"
 	default:
 		return ""
 	}
@@ -238,6 +279,11 @@ func MakeValueType(typ types.Type, expr ast.Expr, pkg *types.Package) ValueType 
 	case *types.Basic:
 		value.kind = KindFromBasic(t.Kind())
 	case *types.Named:
+		if IsTime(t) {
+			value.kind = KindTime
+			break
+		}
+
 		if IsUUID(t) {
 			value.kind = KindUUID
 			break
@@ -272,6 +318,16 @@ func KindFromBasic(kind types.BasicKind) ValueKind {
 		return KindInt32
 	case types.Int64:
 		return KindInt64
+	case types.Uint:
+		return KindUint
+	case types.Uint32:
+		return KindUint32
+	case types.Uint64:
+		return KindUint64
+	case types.Float32:
+		return KindFloat32
+	case types.Float64:
+		return KindFloat64
 	default:
 		return KindOther
 	}
@@ -286,6 +342,12 @@ func KindFromExpr(expr ast.Expr) ValueKind {
 		if e.Sel.Name == "UUID" {
 			return KindUUID
 		}
+
+		if e.Sel.Name == "Time" {
+			if ident, ok := e.X.(*ast.Ident); ok && ident.Name == "time" {
+				return KindTime
+			}
+		}
 	case *ast.Ident:
 		switch e.Name {
 		case "string":
@@ -298,6 +360,16 @@ func KindFromExpr(expr ast.Expr) ValueKind {
 			return KindInt32
 		case "int64":
 			return KindInt64
+		case "uint":
+			return KindUint
+		case "uint32":
+			return KindUint32
+		case "uint64":
+			return KindUint64
+		case "float32":
+			return KindFloat32
+		case "float64":
+			return KindFloat64
 		case "UUID":
 			return KindUUID
 		}
@@ -314,6 +386,16 @@ func IsUUID(t *types.Named) bool {
 	}
 
 	return obj.Pkg().Path() == "uuid"
+}
+
+// IsTime reports whether t is the time.Time type.
+func IsTime(t *types.Named) bool {
+	obj := t.Obj()
+	if obj == nil || obj.Name() != "Time" || obj.Pkg() == nil {
+		return false
+	}
+
+	return obj.Pkg().Path() == "time"
 }
 
 // Qualifier prints local types without a package prefix.
