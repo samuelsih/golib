@@ -1,8 +1,12 @@
 github.com/guregu/null/v6 v6.0.0 h1:N14VRS+4di81i1PXRiprbQJ9EM9gqBa0+KVMeS/QSjQ=
 github.com/guregu/null/v6 v6.0.0/go.mod h1:hrMIhIfrOZeLPZhROSn149tpw2gHkidAqxoXNyeX3iQ=
-github.com/samuelsih/golib/assert v1.0.1 h1:hXSDCb+oRsDrg/Am3y3A6jJFh0e+xM6lVECHgw2NsK8=
-github.com/samuelsih/golib/assert v1.0.1/go.mod h1:9yYI+VycQpOXxesjPv5lVJQr4ORr2Ig/qCRNrpwdhf8=
+github.com/samuelsih/golib/assert v1.1.0 h1:x2y1VVpRkPVs70JIrSzgNhkO1xug0eeHrQyIkG4+9NI=
+github.com/samuelsih/golib/assert v1.1.0/go.mod h1:9yYI+VycQpOXxesjPv5lVJQr4ORr2Ig/qCRNrpwdhf8=
 github.com/samuelsih/golib/httpx v1.8.0 h1:JKwkI3hRN25HoZY+w3BJOEH9/ShcrPmhhHza/MP8msA=
 github.com/samuelsih/golib/httpx v1.8.0/go.mod h1:egYo7M/4CmKtIPZj40NnkftF+/DyEv42WaKfvOQCwfQ=
 github.com/samuelsih/golib/reflectx v1.6.0 h1:Z4iYO6vwhyvMNpKL+7n8dSRFW0efXLFoO3RahOOyYjI=
 github.com/samuelsih/golib/reflectx v1.6.0/go.mod h1:GLJJ68qwvK+T13bGWOLDPZpWpS0EiPF2HeeFdbgjZMw=
+github.com/samuelsih/golib/slicex v1.1.0 h1:+FxT7MKtYNqEwi9hjEweG3n97e249tt7CwUViEwIdFA=
+github.com/samuelsih/golib/slicex v1.1.0/go.mod h1:XNrQRHkXRCGhWtN36gMntyHLkgnzys6NAej9Ys8+XSo=
+github.com/samuelsih/golib/stringx v1.2.0 h1:tvgKyf2GR+8cmHF5kUl+9ViyeHWaOrCmCWSvVa55xBE=
+github.com/samuelsih/golib/stringx v1.2.0/go.mod h1:EsmLwSgIPlNdV+RhGaIQ1fh4wQkuKgx4TLmG3QHcl1o=
