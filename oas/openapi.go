@@ -9,294 +9,294 @@ import (
 
 // OpenAPI is the root OpenAPI Object of an OpenAPI 3.1 document.
 type OpenAPI struct {
-	OpenAPI           string                            `json:"openapi"`
-	Info              Info                              `json:"info"`
-	JSONSchemaDialect null.String                       `json:"jsonSchemaDialect,omitzero"`
-	Servers           []Server                          `json:"servers,omitempty"`
-	Paths             Paths                             `json:"paths,omitempty"`
-	Webhooks          map[string]RefT[PathItem]         `json:"webhooks,omitempty"`
-	Components        null.Value[Components]            `json:"components,omitzero"`
-	Security          []SecurityRequirement             `json:"security,omitempty"`
-	Tags              []Tag                             `json:"tags,omitempty"`
-	ExternalDocs      null.Value[ExternalDocumentation] `json:"externalDocs,omitzero"`
-	Extensions        map[string]any                    `json:"-"`
+	OpenAPI           string                              `json:"openapi"`
+	Info              OAInfo                              `json:"info"`
+	JSONSchemaDialect string                              `json:"jsonSchemaDialect,omitzero"`
+	Servers           []OAServer                          `json:"servers,omitempty"`
+	Paths             OAPaths                             `json:"paths,omitempty"`
+	Webhooks          map[string]OARefT[OAPathItem]       `json:"webhooks,omitempty"`
+	Components        null.Value[OAComponents]            `json:"components,omitzero"`
+	Security          []OASecurityRequirement             `json:"security,omitempty"`
+	Tags              []OATag                             `json:"tags,omitempty"`
+	ExternalDocs      null.Value[OAExternalDocumentation] `json:"externalDocs,omitzero"`
+	Extensions        map[string]any                      `json:"-"`
 }
 
-// Info describes the API metadata.
-type Info struct {
-	Title          string              `json:"title"`
-	Summary        null.String         `json:"summary,omitzero"`
-	Description    null.String         `json:"description,omitzero"`
-	TermsOfService null.String         `json:"termsOfService,omitzero"`
-	Contact        null.Value[Contact] `json:"contact,omitzero"`
-	License        null.Value[License] `json:"license,omitzero"`
-	Version        string              `json:"version"`
-	Extensions     map[string]any      `json:"-"`
+// OAInfo describes the API metadata.
+type OAInfo struct {
+	Title          string                `json:"title"`
+	Summary        string                `json:"summary,omitzero"`
+	Description    string                `json:"description,omitzero"`
+	TermsOfService string                `json:"termsOfService,omitzero"`
+	Contact        null.Value[OAContact] `json:"contact,omitzero"`
+	License        null.Value[OALicense] `json:"license,omitzero"`
+	Version        string                `json:"version"`
+	Extensions     map[string]any        `json:"-"`
 }
 
-// Contact is the contact information for the API.
-type Contact struct {
-	Name       null.String    `json:"name,omitzero"`
-	URL        null.String    `json:"url,omitzero"`
-	Email      null.String    `json:"email,omitzero"`
+// OAContact is the contact information for the API.
+type OAContact struct {
+	Name       string         `json:"name,omitzero"`
+	URL        string         `json:"url,omitzero"`
+	Email      string         `json:"email,omitzero"`
 	Extensions map[string]any `json:"-"`
 }
 
-// License is the license information for the API.
-type License struct {
+// OALicense is the license information for the API.
+type OALicense struct {
 	Name       string         `json:"name"`
-	Identifier null.String    `json:"identifier,omitzero"`
-	URL        null.String    `json:"url,omitzero"`
+	Identifier string         `json:"identifier,omitzero"`
+	URL        string         `json:"url,omitzero"`
 	Extensions map[string]any `json:"-"`
 }
 
 // SPDX license presets.
 var (
-	LicenseMIT        = License{Name: "MIT License", Identifier: null.StringFrom("MIT")}
-	LicenseApache20   = License{Name: "Apache License 2.0", Identifier: null.StringFrom("Apache-2.0")}
-	LicenseBSD2Clause = License{Name: `BSD 2-Clause "Simplified" License`, Identifier: null.StringFrom("BSD-2-Clause")}
-	LicenseBSD3Clause = License{Name: `BSD 3-Clause "New" or "Revised" License`, Identifier: null.StringFrom("BSD-3-Clause")}
-	LicenseISC        = License{Name: "ISC License", Identifier: null.StringFrom("ISC")}
-	LicenseMPL20      = License{Name: "Mozilla Public License 2.0", Identifier: null.StringFrom("MPL-2.0")}
-	LicenseGPL30      = License{Name: "GNU General Public License v3.0 only", Identifier: null.StringFrom("GPL-3.0-only")}
-	LicenseAGPL30     = License{Name: "GNU Affero General Public License v3.0 only", Identifier: null.StringFrom("AGPL-3.0-only")}
+	OALicenseMIT        = OALicense{Name: "MIT License", Identifier: "MIT"}
+	OALicenseApache20   = OALicense{Name: "Apache License 2.0", Identifier: "Apache-2.0"}
+	OALicenseBSD2Clause = OALicense{Name: `BSD 2-Clause "Simplified" License`, Identifier: "BSD-2-Clause"}
+	OALicenseBSD3Clause = OALicense{Name: `BSD 3-Clause "New" or "Revised" License`, Identifier: "BSD-3-Clause"}
+	OALicenseISC        = OALicense{Name: "ISC License", Identifier: "ISC"}
+	OALicenseMPL20      = OALicense{Name: "Mozilla Public License 2.0", Identifier: "MPL-2.0"}
+	OALicenseGPL30      = OALicense{Name: "GNU General Public License v3.0 only", Identifier: "GPL-3.0-only"}
+	OALicenseAGPL30     = OALicense{Name: "GNU Affero General Public License v3.0 only", Identifier: "AGPL-3.0-only"}
 )
 
-// ExternalDocumentation points to additional external documentation.
-type ExternalDocumentation struct {
-	Description null.String    `json:"description,omitzero"`
+// OAExternalDocumentation points to additional external documentation.
+type OAExternalDocumentation struct {
+	Description string         `json:"description,omitzero"`
 	URL         string         `json:"url"`
 	Extensions  map[string]any `json:"-"`
 }
 
-// Tag adds metadata to a group of operations.
-type Tag struct {
-	Name         string                            `json:"name"`
-	Description  null.String                       `json:"description,omitzero"`
-	ExternalDocs null.Value[ExternalDocumentation] `json:"externalDocs,omitzero"`
-	Extensions   map[string]any                    `json:"-"`
+// OATag adds metadata to a group of operations.
+type OATag struct {
+	Name         string                              `json:"name"`
+	Description  string                              `json:"description,omitzero"`
+	ExternalDocs null.Value[OAExternalDocumentation] `json:"externalDocs,omitzero"`
+	Extensions   map[string]any                      `json:"-"`
 }
 
-// Server describes a server that hosts the API.
-type Server struct {
-	URL         string                    `json:"url"`
-	Description null.String               `json:"description,omitzero"`
-	Variables   map[string]ServerVariable `json:"variables,omitempty"`
-	Extensions  map[string]any            `json:"-"`
+// OAServer describes a server that hosts the API.
+type OAServer struct {
+	URL         string                      `json:"url"`
+	Description string                      `json:"description,omitzero"`
+	Variables   map[string]OAServerVariable `json:"variables,omitempty"`
+	Extensions  map[string]any              `json:"-"`
 }
 
-// ServerVariable is a variable for server URL template substitution.
-type ServerVariable struct {
+// OAServerVariable is a variable for server URL template substitution.
+type OAServerVariable struct {
 	Enum        []string       `json:"enum,omitempty"`
 	Default     string         `json:"default"`
-	Description null.String    `json:"description,omitzero"`
+	Description string         `json:"description,omitzero"`
 	Extensions  map[string]any `json:"-"`
 }
 
-// Paths maps a relative path to a PathItem.
-type Paths map[string]RefT[PathItem]
+// OAPaths maps a relative path to an OAPathItem.
+type OAPaths map[string]OARefT[OAPathItem]
 
-// Callback maps a runtime expression to a PathItem.
-type Callback map[string]RefT[PathItem]
+// OACallback maps a runtime expression to an OAPathItem.
+type OACallback map[string]OARefT[OAPathItem]
 
-// PathItem describes the operations available on a single path.
-type PathItem struct {
-	Summary     null.String           `json:"summary,omitzero"`
-	Description null.String           `json:"description,omitzero"`
-	Get         null.Value[Operation] `json:"get,omitzero"`
-	Put         null.Value[Operation] `json:"put,omitzero"`
-	Post        null.Value[Operation] `json:"post,omitzero"`
-	Delete      null.Value[Operation] `json:"delete,omitzero"`
-	Options     null.Value[Operation] `json:"options,omitzero"`
-	Head        null.Value[Operation] `json:"head,omitzero"`
-	Patch       null.Value[Operation] `json:"patch,omitzero"`
-	Trace       null.Value[Operation] `json:"trace,omitzero"`
-	Servers     []Server              `json:"servers,omitempty"`
-	Parameters  []RefT[Parameter]     `json:"parameters,omitempty"`
-	Extensions  map[string]any        `json:"-"`
-}
-
-// Operation describes a single API operation on a path.
-type Operation struct {
-	Tags         []string                          `json:"tags,omitempty"`
-	Summary      null.String                       `json:"summary,omitzero"`
-	Description  null.String                       `json:"description,omitzero"`
-	ExternalDocs null.Value[ExternalDocumentation] `json:"externalDocs,omitzero"`
-	OperationID  null.String                       `json:"operationId,omitzero"`
-	Parameters   []RefT[Parameter]                 `json:"parameters,omitempty"`
-	RequestBody  RefT[RequestBody]                 `json:"requestBody,omitzero"`
-	Responses    Responses                         `json:"responses,omitempty"`
-	Callbacks    map[string]RefT[Callback]         `json:"callbacks,omitempty"`
-	Deprecated   null.Bool                         `json:"deprecated,omitzero"`
-	Security     []SecurityRequirement             `json:"security,omitempty"`
-	Servers      []Server                          `json:"servers,omitempty"`
-	Extensions   map[string]any                    `json:"-"`
-}
-
-// Components holds reusable objects for the API.
-type Components struct {
-	Schemas         map[string]RefT[Schema]         `json:"schemas,omitempty"`
-	Responses       map[string]RefT[Response]       `json:"responses,omitempty"`
-	Parameters      map[string]RefT[Parameter]      `json:"parameters,omitempty"`
-	Examples        map[string]RefT[Example]        `json:"examples,omitempty"`
-	RequestBodies   map[string]RefT[RequestBody]    `json:"requestBodies,omitempty"`
-	Headers         map[string]RefT[Header]         `json:"headers,omitempty"`
-	SecuritySchemes map[string]RefT[SecurityScheme] `json:"securitySchemes,omitempty"`
-	Links           map[string]RefT[Link]           `json:"links,omitempty"`
-	Callbacks       map[string]RefT[Callback]       `json:"callbacks,omitempty"`
-	PathItems       map[string]RefT[PathItem]       `json:"pathItems,omitempty"`
-	Extensions      map[string]any                  `json:"-"`
-}
-
-// ParameterIn is the location of an operation parameter.
-type ParameterIn string
-
-const (
-	ParameterInQuery  ParameterIn = "query"
-	ParameterInHeader ParameterIn = "header"
-	ParameterInPath   ParameterIn = "path"
-	ParameterInCookie ParameterIn = "cookie"
-)
-
-// ParameterStyle is the serialization style of a parameter.
-type ParameterStyle string
-
-const (
-	ParameterStyleMatrix         ParameterStyle = "matrix"
-	ParameterStyleLabel          ParameterStyle = "label"
-	ParameterStyleForm           ParameterStyle = "form"
-	ParameterStyleSimple         ParameterStyle = "simple"
-	ParameterStyleSpaceDelimited ParameterStyle = "spaceDelimited"
-	ParameterStylePipeDelimited  ParameterStyle = "pipeDelimited"
-	ParameterStyleDeepObject     ParameterStyle = "deepObject"
-)
-
-// Parameter describes a single operation parameter.
-type Parameter struct {
-	Name            string                     `json:"name"`
-	In              ParameterIn                `json:"in"`
-	Description     null.String                `json:"description,omitzero"`
-	Required        null.Bool                  `json:"required,omitzero"`
-	Deprecated      null.Bool                  `json:"deprecated,omitzero"`
-	AllowEmptyValue null.Bool                  `json:"allowEmptyValue,omitzero"`
-	Style           null.Value[ParameterStyle] `json:"style,omitzero"`
-	Explode         null.Bool                  `json:"explode,omitzero"`
-	AllowReserved   null.Bool                  `json:"allowReserved,omitzero"`
-	Schema          RefT[Schema]               `json:"schema,omitzero"`
-	Example         any                        `json:"example,omitempty"`
-	Examples        map[string]RefT[Example]   `json:"examples,omitempty"`
-	Content         map[string]MediaType       `json:"content,omitempty"`
-	Extensions      map[string]any             `json:"-"`
-}
-
-// Header describes a response header. It follows the Parameter object without
-// name and in.
-type Header struct {
-	Description     null.String                `json:"description,omitzero"`
-	Required        null.Bool                  `json:"required,omitzero"`
-	Deprecated      null.Bool                  `json:"deprecated,omitzero"`
-	AllowEmptyValue null.Bool                  `json:"allowEmptyValue,omitzero"`
-	Style           null.Value[ParameterStyle] `json:"style,omitzero"`
-	Explode         null.Bool                  `json:"explode,omitzero"`
-	AllowReserved   null.Bool                  `json:"allowReserved,omitzero"`
-	Schema          RefT[Schema]               `json:"schema,omitzero"`
-	Example         any                        `json:"example,omitempty"`
-	Examples        map[string]RefT[Example]   `json:"examples,omitempty"`
-	Content         map[string]MediaType       `json:"content,omitempty"`
-	Extensions      map[string]any             `json:"-"`
-}
-
-// RequestBody describes a single request body.
-type RequestBody struct {
-	Description null.String          `json:"description,omitzero"`
-	Content     map[string]MediaType `json:"content"`
-	Required    null.Bool            `json:"required,omitzero"`
-	Extensions  map[string]any       `json:"-"`
-}
-
-// MediaType describes a request or response body for a given media type.
-type MediaType struct {
-	Schema     RefT[Schema]             `json:"schema,omitzero"`
-	Example    any                      `json:"example,omitempty"`
-	Examples   map[string]RefT[Example] `json:"examples,omitempty"`
-	Encoding   map[string]Encoding      `json:"encoding,omitempty"`
-	Extensions map[string]any           `json:"-"`
-}
-
-// Encoding describes a single encoding definition for a request body.
-type Encoding struct {
-	ContentType   null.String                `json:"contentType,omitzero"`
-	Headers       map[string]RefT[Header]    `json:"headers,omitempty"`
-	Style         null.Value[ParameterStyle] `json:"style,omitzero"`
-	Explode       null.Bool                  `json:"explode,omitzero"`
-	AllowReserved null.Bool                  `json:"allowReserved,omitzero"`
-	Extensions    map[string]any             `json:"-"`
-}
-
-// Responses maps an HTTP status code, or "default", to a Response.
-type Responses map[string]RefT[Response]
-
-// Response describes a single response from an API operation.
-type Response struct {
-	Description string                  `json:"description"`
-	Headers     map[string]RefT[Header] `json:"headers,omitempty"`
-	Content     map[string]MediaType    `json:"content,omitempty"`
-	Links       map[string]RefT[Link]   `json:"links,omitempty"`
+// OAPathItem describes the operations available on a single path.
+type OAPathItem struct {
+	Summary     string                  `json:"summary,omitzero"`
+	Description string                  `json:"description,omitzero"`
+	Get         null.Value[OAOperation] `json:"get,omitzero"`
+	Put         null.Value[OAOperation] `json:"put,omitzero"`
+	Post        null.Value[OAOperation] `json:"post,omitzero"`
+	Delete      null.Value[OAOperation] `json:"delete,omitzero"`
+	Options     null.Value[OAOperation] `json:"options,omitzero"`
+	Head        null.Value[OAOperation] `json:"head,omitzero"`
+	Patch       null.Value[OAOperation] `json:"patch,omitzero"`
+	Trace       null.Value[OAOperation] `json:"trace,omitzero"`
+	Servers     []OAServer              `json:"servers,omitempty"`
+	Parameters  []OARefT[OAParameter]   `json:"parameters,omitempty"`
 	Extensions  map[string]any          `json:"-"`
 }
 
-// Link describes a design-time link for a response.
-type Link struct {
-	OperationRef null.String        `json:"operationRef,omitzero"`
-	OperationID  null.String        `json:"operationId,omitzero"`
-	Parameters   map[string]any     `json:"parameters,omitempty"`
-	RequestBody  any                `json:"requestBody,omitempty"`
-	Description  null.String        `json:"description,omitzero"`
-	Server       null.Value[Server] `json:"server,omitzero"`
-	Extensions   map[string]any     `json:"-"`
+// OAOperation describes a single API operation on a path.
+type OAOperation struct {
+	Tags         []string                            `json:"tags,omitempty"`
+	Summary      string                              `json:"summary,omitzero"`
+	Description  string                              `json:"description,omitzero"`
+	ExternalDocs null.Value[OAExternalDocumentation] `json:"externalDocs,omitzero"`
+	OperationID  string                              `json:"operationId,omitzero"`
+	Parameters   []OARefT[OAParameter]               `json:"parameters,omitempty"`
+	RequestBody  OARefT[OARequestBody]               `json:"requestBody,omitzero"`
+	Responses    OAResponses                         `json:"responses,omitempty"`
+	Callbacks    map[string]OARefT[OACallback]       `json:"callbacks,omitempty"`
+	Deprecated   bool                                `json:"deprecated,omitzero"`
+	Security     []OASecurityRequirement             `json:"security,omitempty"`
+	Servers      []OAServer                          `json:"servers,omitempty"`
+	Extensions   map[string]any                      `json:"-"`
 }
 
-// Example is an example of a request or response payload.
-type Example struct {
-	Summary       null.String    `json:"summary,omitzero"`
-	Description   null.String    `json:"description,omitzero"`
-	Value         any            `json:"value,omitempty"`
-	ExternalValue null.String    `json:"externalValue,omitzero"`
+// OAComponents holds reusable objects for the API.
+type OAComponents struct {
+	Schemas         map[string]OARefT[OASchema]         `json:"schemas,omitempty"`
+	Responses       map[string]OARefT[OAResponse]       `json:"responses,omitempty"`
+	Parameters      map[string]OARefT[OAParameter]      `json:"parameters,omitempty"`
+	Examples        map[string]OARefT[OAExample]        `json:"examples,omitempty"`
+	RequestBodies   map[string]OARefT[OARequestBody]    `json:"requestBodies,omitempty"`
+	Headers         map[string]OARefT[OAHeader]         `json:"headers,omitempty"`
+	SecuritySchemes map[string]OARefT[OASecurityScheme] `json:"securitySchemes,omitempty"`
+	Links           map[string]OARefT[OALink]           `json:"links,omitempty"`
+	Callbacks       map[string]OARefT[OACallback]       `json:"callbacks,omitempty"`
+	PathItems       map[string]OARefT[OAPathItem]       `json:"pathItems,omitempty"`
+	Extensions      map[string]any                      `json:"-"`
+}
+
+// OAParameterIn is the location of an operation parameter.
+type OAParameterIn string
+
+const (
+	OAParameterInQuery  OAParameterIn = "query"
+	OAParameterInHeader OAParameterIn = "header"
+	OAParameterInPath   OAParameterIn = "path"
+	OAParameterInCookie OAParameterIn = "cookie"
+)
+
+// OAParameterStyle is the serialization style of a parameter.
+type OAParameterStyle string
+
+const (
+	OAParameterStyleMatrix         OAParameterStyle = "matrix"
+	OAParameterStyleLabel          OAParameterStyle = "label"
+	OAParameterStyleForm           OAParameterStyle = "form"
+	OAParameterStyleSimple         OAParameterStyle = "simple"
+	OAParameterStyleSpaceDelimited OAParameterStyle = "spaceDelimited"
+	OAParameterStylePipeDelimited  OAParameterStyle = "pipeDelimited"
+	OAParameterStyleDeepObject     OAParameterStyle = "deepObject"
+)
+
+// OAParameter describes a single operation parameter.
+type OAParameter struct {
+	Name            string                       `json:"name"`
+	In              OAParameterIn                `json:"in"`
+	Description     string                       `json:"description,omitzero"`
+	Required        bool                         `json:"required,omitzero"`
+	Deprecated      bool                         `json:"deprecated,omitzero"`
+	AllowEmptyValue bool                         `json:"allowEmptyValue,omitzero"`
+	Style           OAParameterStyle             `json:"style,omitzero"`
+	Explode         null.Bool                    `json:"explode,omitzero"`
+	AllowReserved   bool                         `json:"allowReserved,omitzero"`
+	Schema          OARefT[OASchema]             `json:"schema,omitzero"`
+	Example         any                          `json:"example,omitzero"`
+	Examples        map[string]OARefT[OAExample] `json:"examples,omitempty"`
+	Content         map[string]OAMediaType       `json:"content,omitempty"`
+	Extensions      map[string]any               `json:"-"`
+}
+
+// OAHeader describes a response header. It follows the OAParameter object without
+// name and in.
+type OAHeader struct {
+	Description     string                       `json:"description,omitzero"`
+	Required        bool                         `json:"required,omitzero"`
+	Deprecated      bool                         `json:"deprecated,omitzero"`
+	AllowEmptyValue bool                         `json:"allowEmptyValue,omitzero"`
+	Style           OAParameterStyle             `json:"style,omitzero"`
+	Explode         null.Bool                    `json:"explode,omitzero"`
+	AllowReserved   bool                         `json:"allowReserved,omitzero"`
+	Schema          OARefT[OASchema]             `json:"schema,omitzero"`
+	Example         any                          `json:"example,omitzero"`
+	Examples        map[string]OARefT[OAExample] `json:"examples,omitempty"`
+	Content         map[string]OAMediaType       `json:"content,omitempty"`
+	Extensions      map[string]any               `json:"-"`
+}
+
+// OARequestBody describes a single request body.
+type OARequestBody struct {
+	Description string                 `json:"description,omitzero"`
+	Content     map[string]OAMediaType `json:"content"`
+	Required    bool                   `json:"required,omitzero"`
+	Extensions  map[string]any         `json:"-"`
+}
+
+// OAMediaType describes a request or response body for a given media type.
+type OAMediaType struct {
+	Schema     OARefT[OASchema]             `json:"schema,omitzero"`
+	Example    any                          `json:"example,omitzero"`
+	Examples   map[string]OARefT[OAExample] `json:"examples,omitempty"`
+	Encoding   map[string]OAEncoding        `json:"encoding,omitempty"`
+	Extensions map[string]any               `json:"-"`
+}
+
+// OAEncoding describes a single encoding definition for a request body.
+type OAEncoding struct {
+	ContentType   string                      `json:"contentType,omitzero"`
+	Headers       map[string]OARefT[OAHeader] `json:"headers,omitempty"`
+	Style         OAParameterStyle            `json:"style,omitzero"`
+	Explode       null.Bool                   `json:"explode,omitzero"`
+	AllowReserved bool                        `json:"allowReserved,omitzero"`
+	Extensions    map[string]any              `json:"-"`
+}
+
+// OAResponses maps an HTTP status code, or "default", to an OAResponse.
+type OAResponses map[string]OARefT[OAResponse]
+
+// OAResponse describes a single response from an API operation.
+type OAResponse struct {
+	Description string                      `json:"description"`
+	Headers     map[string]OARefT[OAHeader] `json:"headers,omitempty"`
+	Content     map[string]OAMediaType      `json:"content,omitempty"`
+	Links       map[string]OARefT[OALink]   `json:"links,omitempty"`
+	Extensions  map[string]any              `json:"-"`
+}
+
+// OALink describes a design-time link for a response.
+type OALink struct {
+	OperationRef string               `json:"operationRef,omitzero"`
+	OperationID  string               `json:"operationId,omitzero"`
+	Parameters   map[string]any       `json:"parameters,omitempty"`
+	RequestBody  any                  `json:"requestBody,omitzero"`
+	Description  string               `json:"description,omitzero"`
+	Server       null.Value[OAServer] `json:"server,omitzero"`
+	Extensions   map[string]any       `json:"-"`
+}
+
+// OAExample is an example of a request or response payload.
+type OAExample struct {
+	Summary       string         `json:"summary,omitzero"`
+	Description   string         `json:"description,omitzero"`
+	Value         any            `json:"value,omitzero"`
+	ExternalValue string         `json:"externalValue,omitzero"`
 	Extensions    map[string]any `json:"-"`
 }
 
-// Schema is a JSON Schema 2020-12 schema with the OpenAPI additions.
-type Schema struct {
-	ID            null.String             `json:"$id,omitzero"`
-	Schema        null.String             `json:"$schema,omitzero"`
-	Anchor        null.String             `json:"$anchor,omitzero"`
-	DynamicRef    null.String             `json:"$dynamicRef,omitzero"`
-	DynamicAnchor null.String             `json:"$dynamicAnchor,omitzero"`
-	Vocabulary    map[string]bool         `json:"$vocabulary,omitempty"`
-	Comment       null.String             `json:"$comment,omitzero"`
-	Defs          map[string]RefT[Schema] `json:"$defs,omitempty"`
+// OASchema is a JSON Schema 2020-12 schema with the OpenAPI additions.
+type OASchema struct {
+	ID            string                      `json:"$id,omitzero"`
+	Schema        string                      `json:"$schema,omitzero"`
+	Anchor        string                      `json:"$anchor,omitzero"`
+	DynamicRef    string                      `json:"$dynamicRef,omitzero"`
+	DynamicAnchor string                      `json:"$dynamicAnchor,omitzero"`
+	Vocabulary    map[string]bool             `json:"$vocabulary,omitempty"`
+	Comment       string                      `json:"$comment,omitzero"`
+	Defs          map[string]OARefT[OASchema] `json:"$defs,omitempty"`
 
-	AllOf                 []RefT[Schema]          `json:"allOf,omitempty"`
-	AnyOf                 []RefT[Schema]          `json:"anyOf,omitempty"`
-	OneOf                 []RefT[Schema]          `json:"oneOf,omitempty"`
-	Not                   RefT[Schema]            `json:"not,omitzero"`
-	If                    RefT[Schema]            `json:"if,omitzero"`
-	Then                  RefT[Schema]            `json:"then,omitzero"`
-	Else                  RefT[Schema]            `json:"else,omitzero"`
-	DependentSchemas      map[string]RefT[Schema] `json:"dependentSchemas,omitempty"`
-	PrefixItems           []RefT[Schema]          `json:"prefixItems,omitempty"`
-	Items                 RefT[Schema]            `json:"items,omitzero"`
-	Contains              RefT[Schema]            `json:"contains,omitzero"`
-	Properties            map[string]RefT[Schema] `json:"properties,omitempty"`
-	PatternProperties     map[string]RefT[Schema] `json:"patternProperties,omitempty"`
-	AdditionalProperties  BoolOrSchema            `json:"additionalProperties,omitzero"`
-	PropertyNames         RefT[Schema]            `json:"propertyNames,omitzero"`
-	UnevaluatedItems      RefT[Schema]            `json:"unevaluatedItems,omitzero"`
-	UnevaluatedProperties BoolOrSchema            `json:"unevaluatedProperties,omitzero"`
+	AllOf                 []OARefT[OASchema]          `json:"allOf,omitempty"`
+	AnyOf                 []OARefT[OASchema]          `json:"anyOf,omitzero"`
+	OneOf                 []OARefT[OASchema]          `json:"oneOf,omitzero"`
+	Not                   OARefT[OASchema]            `json:"not,omitzero"`
+	If                    OARefT[OASchema]            `json:"if,omitzero"`
+	Then                  OARefT[OASchema]            `json:"then,omitzero"`
+	Else                  OARefT[OASchema]            `json:"else,omitzero"`
+	DependentSchemas      map[string]OARefT[OASchema] `json:"dependentSchemas,omitempty"`
+	PrefixItems           []OARefT[OASchema]          `json:"prefixItems,omitempty"`
+	Items                 OARefT[OASchema]            `json:"items,omitzero"`
+	Contains              OARefT[OASchema]            `json:"contains,omitzero"`
+	Properties            map[string]OARefT[OASchema] `json:"properties,omitempty"`
+	PatternProperties     map[string]OARefT[OASchema] `json:"patternProperties,omitempty"`
+	AdditionalProperties  OABoolOrSchema              `json:"additionalProperties,omitzero"`
+	PropertyNames         OARefT[OASchema]            `json:"propertyNames,omitzero"`
+	UnevaluatedItems      OARefT[OASchema]            `json:"unevaluatedItems,omitzero"`
+	UnevaluatedProperties OABoolOrSchema              `json:"unevaluatedProperties,omitzero"`
 
-	Type              Strings             `json:"type,omitempty"`
-	Enum              []any               `json:"enum,omitempty"`
-	Const             any                 `json:"const,omitempty"`
+	Type              OAStrings           `json:"type,omitempty"`
+	Enum              []any               `json:"enum,omitzero"`
+	Const             any                 `json:"const,omitzero"`
 	MultipleOf        null.Float          `json:"multipleOf,omitzero"`
 	Maximum           null.Float          `json:"maximum,omitzero"`
 	ExclusiveMaximum  null.Float          `json:"exclusiveMaximum,omitzero"`
@@ -304,10 +304,10 @@ type Schema struct {
 	ExclusiveMinimum  null.Float          `json:"exclusiveMinimum,omitzero"`
 	MaxLength         null.Int            `json:"maxLength,omitzero"`
 	MinLength         null.Int            `json:"minLength,omitzero"`
-	Pattern           null.String         `json:"pattern,omitzero"`
+	Pattern           string              `json:"pattern,omitzero"`
 	MaxItems          null.Int            `json:"maxItems,omitzero"`
 	MinItems          null.Int            `json:"minItems,omitzero"`
-	UniqueItems       null.Bool           `json:"uniqueItems,omitzero"`
+	UniqueItems       bool                `json:"uniqueItems,omitzero"`
 	MaxContains       null.Int            `json:"maxContains,omitzero"`
 	MinContains       null.Int            `json:"minContains,omitzero"`
 	MaxProperties     null.Int            `json:"maxProperties,omitzero"`
@@ -315,40 +315,40 @@ type Schema struct {
 	Required          []string            `json:"required,omitempty"`
 	DependentRequired map[string][]string `json:"dependentRequired,omitempty"`
 
-	Format           null.String  `json:"format,omitzero"`
-	ContentEncoding  null.String  `json:"contentEncoding,omitzero"`
-	ContentMediaType null.String  `json:"contentMediaType,omitzero"`
-	ContentSchema    RefT[Schema] `json:"contentSchema,omitzero"`
-	Title            null.String  `json:"title,omitzero"`
-	Description      null.String  `json:"description,omitzero"`
-	Default          any          `json:"default,omitempty"`
-	Deprecated       null.Bool    `json:"deprecated,omitzero"`
-	ReadOnly         null.Bool    `json:"readOnly,omitzero"`
-	WriteOnly        null.Bool    `json:"writeOnly,omitzero"`
-	Examples         []any        `json:"examples,omitempty"`
+	Format           string           `json:"format,omitzero"`
+	ContentEncoding  string           `json:"contentEncoding,omitzero"`
+	ContentMediaType string           `json:"contentMediaType,omitzero"`
+	ContentSchema    OARefT[OASchema] `json:"contentSchema,omitzero"`
+	Title            string           `json:"title,omitzero"`
+	Description      string           `json:"description,omitzero"`
+	Default          any              `json:"default,omitzero"`
+	Deprecated       bool             `json:"deprecated,omitzero"`
+	ReadOnly         bool             `json:"readOnly,omitzero"`
+	WriteOnly        bool             `json:"writeOnly,omitzero"`
+	Examples         []any            `json:"examples,omitempty"`
 
-	Discriminator null.Value[Discriminator]         `json:"discriminator,omitzero"`
-	ExternalDocs  null.Value[ExternalDocumentation] `json:"externalDocs,omitzero"`
-	Example       any                               `json:"example,omitempty"` // Deprecated in favor of Examples.
+	Discriminator null.Value[OADiscriminator]         `json:"discriminator,omitzero"`
+	ExternalDocs  null.Value[OAExternalDocumentation] `json:"externalDocs,omitzero"`
+	Example       any                                 `json:"example,omitzero"` // Deprecated in favor of Examples.
 
 	Extensions map[string]any `json:"-"`
 }
 
-// Discriminator helps distinguish between schemas during validation.
-type Discriminator struct {
+// OADiscriminator helps distinguish between schemas during validation.
+type OADiscriminator struct {
 	PropertyName string            `json:"propertyName"`
 	Mapping      map[string]string `json:"mapping,omitempty"`
 	Extensions   map[string]any    `json:"-"`
 }
 
-// BoolOrSchema holds a JSON Schema that is either a boolean or a schema.
-type BoolOrSchema struct {
+// OABoolOrSchema holds a JSON Schema that is either a boolean or a schema.
+type OABoolOrSchema struct {
 	Bool   null.Bool
-	Schema RefT[Schema]
+	Schema OARefT[OASchema]
 }
 
 // MarshalJSONTo writes the boolean if valid, otherwise the schema.
-func (b BoolOrSchema) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (b OABoolOrSchema) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch {
 	case b.Bool.Valid:
 		return json.MarshalEncode(enc, b.Bool.Bool)
@@ -360,33 +360,33 @@ func (b BoolOrSchema) MarshalJSONTo(enc *jsontext.Encoder) error {
 }
 
 // UnmarshalJSONFrom decodes either a boolean or a schema.
-func (b *BoolOrSchema) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+func (b *OABoolOrSchema) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	switch dec.PeekKind() {
 	case jsontext.KindTrue, jsontext.KindFalse:
 		var v bool
 		if err := json.UnmarshalDecode(dec, &v); err != nil {
 			return err
 		}
-		*b = BoolOrSchema{Bool: null.BoolFrom(v)}
+		*b = OABoolOrSchema{Bool: null.BoolFrom(v)}
 		return nil
 	case jsontext.KindNull:
-		*b = BoolOrSchema{}
+		*b = OABoolOrSchema{}
 		return dec.SkipValue()
 	default:
-		var s RefT[Schema]
+		var s OARefT[OASchema]
 		if err := json.UnmarshalDecode(dec, &s); err != nil {
 			return err
 		}
-		*b = BoolOrSchema{Schema: s}
+		*b = OABoolOrSchema{Schema: s}
 		return nil
 	}
 }
 
-// Strings holds a JSON Schema type: one type name or several.
-type Strings []string
+// OAStrings holds a JSON Schema type: one type name or several.
+type OAStrings []string
 
 // MarshalJSONTo writes one name as a string and several as an array.
-func (s Strings) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (s OAStrings) MarshalJSONTo(enc *jsontext.Encoder) error {
 	if len(s) == 1 {
 		return json.MarshalEncode(enc, s[0])
 	}
@@ -394,13 +394,13 @@ func (s Strings) MarshalJSONTo(enc *jsontext.Encoder) error {
 }
 
 // UnmarshalJSONFrom accepts either a single string or an array of strings.
-func (s *Strings) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+func (s *OAStrings) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	if dec.PeekKind() == jsontext.KindString {
 		var one string
 		if err := json.UnmarshalDecode(dec, &one); err != nil {
 			return err
 		}
-		*s = Strings{one}
+		*s = OAStrings{one}
 		return nil
 	}
 	var many []string
@@ -411,75 +411,75 @@ func (s *Strings) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return nil
 }
 
-// SecuritySchemeType is the type of a security scheme.
-type SecuritySchemeType string
+// OASecuritySchemeType is the type of a security scheme.
+type OASecuritySchemeType string
 
 const (
-	SecuritySchemeTypeAPIKey        SecuritySchemeType = "apiKey"
-	SecuritySchemeTypeHTTP          SecuritySchemeType = "http"
-	SecuritySchemeTypeMutualTLS     SecuritySchemeType = "mutualTLS"
-	SecuritySchemeTypeOAuth2        SecuritySchemeType = "oauth2"
-	SecuritySchemeTypeOpenIDConnect SecuritySchemeType = "openIdConnect"
+	OASecuritySchemeTypeAPIKey        OASecuritySchemeType = "apiKey"
+	OASecuritySchemeTypeHTTP          OASecuritySchemeType = "http"
+	OASecuritySchemeTypeMutualTLS     OASecuritySchemeType = "mutualTLS"
+	OASecuritySchemeTypeOAuth2        OASecuritySchemeType = "oauth2"
+	OASecuritySchemeTypeOpenIDConnect OASecuritySchemeType = "openIdConnect"
 )
 
-// SecuritySchemeIn is the location of an API key.
-type SecuritySchemeIn string
+// OASecuritySchemeIn is the location of an API key.
+type OASecuritySchemeIn string
 
 const (
-	SecuritySchemeInQuery  SecuritySchemeIn = "query"
-	SecuritySchemeInHeader SecuritySchemeIn = "header"
-	SecuritySchemeInCookie SecuritySchemeIn = "cookie"
+	OASecuritySchemeInQuery  OASecuritySchemeIn = "query"
+	OASecuritySchemeInHeader OASecuritySchemeIn = "header"
+	OASecuritySchemeInCookie OASecuritySchemeIn = "cookie"
 )
 
-// SecurityScheme describes a security scheme for the API.
-type SecurityScheme struct {
-	Type             SecuritySchemeType           `json:"type"`
-	Description      null.String                  `json:"description,omitzero"`
-	Name             null.String                  `json:"name,omitzero"`
-	In               null.Value[SecuritySchemeIn] `json:"in,omitzero"`
-	Scheme           null.String                  `json:"scheme,omitzero"`
-	BearerFormat     null.String                  `json:"bearerFormat,omitzero"`
-	Flows            null.Value[OAuthFlows]       `json:"flows,omitzero"`
-	OpenIDConnectURL null.String                  `json:"openIdConnectUrl,omitzero"`
-	Extensions       map[string]any               `json:"-"`
+// OASecurityScheme describes a security scheme for the API.
+type OASecurityScheme struct {
+	Type             OASecuritySchemeType     `json:"type"`
+	Description      string                   `json:"description,omitzero"`
+	Name             string                   `json:"name,omitzero"`
+	In               OASecuritySchemeIn       `json:"in,omitzero"`
+	Scheme           string                   `json:"scheme,omitzero"`
+	BearerFormat     string                   `json:"bearerFormat,omitzero"`
+	Flows            null.Value[OAOAuthFlows] `json:"flows,omitzero"`
+	OpenIDConnectURL string                   `json:"openIdConnectUrl,omitzero"`
+	Extensions       map[string]any           `json:"-"`
 }
 
-// OAuthFlows lists the supported OAuth 2.0 flows.
-type OAuthFlows struct {
-	Implicit          null.Value[OAuthFlow] `json:"implicit,omitzero"`
-	Password          null.Value[OAuthFlow] `json:"password,omitzero"`
-	ClientCredentials null.Value[OAuthFlow] `json:"clientCredentials,omitzero"`
-	AuthorizationCode null.Value[OAuthFlow] `json:"authorizationCode,omitzero"`
-	Extensions        map[string]any        `json:"-"`
+// OAOAuthFlows lists the supported OAuth 2.0 flows.
+type OAOAuthFlows struct {
+	Implicit          null.Value[OAOAuthFlow] `json:"implicit,omitzero"`
+	Password          null.Value[OAOAuthFlow] `json:"password,omitzero"`
+	ClientCredentials null.Value[OAOAuthFlow] `json:"clientCredentials,omitzero"`
+	AuthorizationCode null.Value[OAOAuthFlow] `json:"authorizationCode,omitzero"`
+	Extensions        map[string]any          `json:"-"`
 }
 
-// OAuthFlow is the configuration of a single OAuth 2.0 flow.
-type OAuthFlow struct {
-	AuthorizationURL null.String       `json:"authorizationUrl,omitzero"`
-	TokenURL         null.String       `json:"tokenUrl,omitzero"`
-	RefreshURL       null.String       `json:"refreshUrl,omitzero"`
+// OAOAuthFlow is the configuration of a single OAuth 2.0 flow.
+type OAOAuthFlow struct {
+	AuthorizationURL string            `json:"authorizationUrl,omitzero"`
+	TokenURL         string            `json:"tokenUrl,omitzero"`
+	RefreshURL       string            `json:"refreshUrl,omitzero"`
 	Scopes           map[string]string `json:"scopes"`
 	Extensions       map[string]any    `json:"-"`
 }
 
-// SecurityRequirement maps a security scheme name to the scopes required.
-type SecurityRequirement map[string][]string
+// OASecurityRequirement maps a security scheme name to the scopes required.
+type OASecurityRequirement map[string][]string
 
-// Reference is an OpenAPI Reference Object.
-type Reference struct {
-	Ref         string      `json:"$ref"`
-	Summary     null.String `json:"summary,omitzero"`
-	Description null.String `json:"description,omitzero"`
+// OAReference is an OpenAPI Reference Object.
+type OAReference struct {
+	Ref         string `json:"$ref"`
+	Summary     string `json:"summary,omitzero"`
+	Description string `json:"description,omitzero"`
 }
 
-// RefT holds either an inline value of type T or a Reference.
-type RefT[T any] struct {
-	Ref   *Reference
+// OARefT holds either an inline value of type T or an OAReference.
+type OARefT[T any] struct {
+	Ref   *OAReference
 	Value *T
 }
 
 // MarshalJSONTo writes the reference if set, otherwise the inline value.
-func (r RefT[T]) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (r OARefT[T]) MarshalJSONTo(enc *jsontext.Encoder) error {
 	switch {
 	case r.Ref != nil:
 		return json.MarshalEncode(enc, r.Ref)
@@ -491,9 +491,9 @@ func (r RefT[T]) MarshalJSONTo(enc *jsontext.Encoder) error {
 }
 
 // UnmarshalJSONFrom decodes a Reference when a $ref member is present.
-func (r *RefT[T]) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+func (r *OARefT[T]) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	if dec.PeekKind() == jsontext.KindNull {
-		*r = RefT[T]{}
+		*r = OARefT[T]{}
 		return dec.SkipValue()
 	}
 	if dec.PeekKind() != jsontext.KindBeginObject {
@@ -501,7 +501,7 @@ func (r *RefT[T]) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		if err := json.UnmarshalDecode(dec, &v); err != nil {
 			return err
 		}
-		*r = RefT[T]{Value: &v}
+		*r = OARefT[T]{Value: &v}
 		return nil
 	}
 
@@ -517,11 +517,11 @@ func (r *RefT[T]) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		return err
 	}
 	if probe.Ref.Kind() == jsontext.KindString {
-		var ref Reference
+		var ref OAReference
 		if err := json.Unmarshal(raw, &ref); err != nil {
 			return err
 		}
-		*r = RefT[T]{Ref: &ref}
+		*r = OARefT[T]{Ref: &ref}
 		return nil
 	}
 
@@ -529,6 +529,6 @@ func (r *RefT[T]) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	if err := json.Unmarshal(raw, &v); err != nil {
 		return err
 	}
-	*r = RefT[T]{Value: &v}
+	*r = OARefT[T]{Value: &v}
 	return nil
 }

@@ -14,7 +14,7 @@ type Router struct {
 }
 
 // New creates a Router with the given OpenAPI info.
-func New(info Info) Router {
+func New(info OAInfo) Router {
 	return Router{
 		r:    httpx.NewReterRouter(),
 		oapi: OpenAPI{Info: info},
@@ -45,43 +45,43 @@ func (r *Router) OpenAPI() (OpenAPI, error) {
 }
 
 // Get registers a documented GET route.
-func (r *Router) Get[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Op) {
+func (r *Router) Get[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Operation) {
 	r.r.Get(path, r.bindHandler(fn))
 	r.setOperation(path, http.MethodGet, op)
 }
 
 // Post registers a documented POST route.
-func (r *Router) Post[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Op) {
+func (r *Router) Post[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Operation) {
 	r.r.Post(path, r.bindHandler(fn))
 	r.setOperation(path, http.MethodPost, op)
 }
 
 // Put registers a documented PUT route.
-func (r *Router) Put[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Op) {
+func (r *Router) Put[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Operation) {
 	r.r.Put(path, r.bindHandler(fn))
 	r.setOperation(path, http.MethodPut, op)
 }
 
 // Patch registers a documented PATCH route.
-func (r *Router) Patch[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Op) {
+func (r *Router) Patch[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Operation) {
 	r.r.Patch(path, r.bindHandler(fn))
 	r.setOperation(path, http.MethodPatch, op)
 }
 
 // Delete registers a documented DELETE route.
-func (r *Router) Delete[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Op) {
+func (r *Router) Delete[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Operation) {
 	r.r.Delete(path, r.bindHandler(fn))
 	r.setOperation(path, http.MethodDelete, op)
 }
 
 // Head registers a documented HEAD route.
-func (r *Router) Head[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Op) {
+func (r *Router) Head[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Operation) {
 	r.r.Head(path, r.bindHandler(fn))
 	r.setOperation(path, http.MethodHead, op)
 }
 
 // Options registers a documented OPTIONS route.
-func (r *Router) Options[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Op) {
+func (r *Router) Options[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Operation) {
 	r.r.Options(path, r.bindHandler(fn))
 	r.setOperation(path, http.MethodOptions, op)
 }
@@ -92,7 +92,7 @@ func (r *Router) Connect[I any, O Responder](path string, fn func(Ctx[I]) (O, er
 }
 
 // Trace registers a documented TRACE route.
-func (r *Router) Trace[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Op) {
+func (r *Router) Trace[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Operation) {
 	r.r.Trace(path, r.bindHandler(fn))
 	r.setOperation(path, http.MethodTrace, op)
 }
@@ -123,14 +123,14 @@ func (r *Router) bindHandler[I any, O Responder](fn func(Ctx[I]) (O, error)) htt
 	}
 }
 
-func (r *Router) setOperation(path, method string, op Op) {
+func (r *Router) setOperation(path, method string, op Operation) {
 	if r.oapi.Paths == nil {
-		r.oapi.Paths = Paths{}
+		r.oapi.Paths = OAPaths{}
 	}
 
 	item, ok := r.oapi.Paths[path]
 	if !ok || item.Value == nil {
-		item = RefT[PathItem]{Value: &PathItem{}}
+		item = OARefT[OAPathItem]{Value: &OAPathItem{}}
 	}
 
 	value := null.ValueFrom(op.OpenAPIOperation())

@@ -27,13 +27,13 @@ type plainRequest struct {
 }
 
 func TestRouterTransformsRequest(t *testing.T) {
-	router := New(Info{Title: "test", Version: "1"})
+	router := New(OAInfo{Title: "test", Version: "1"})
 
 	called := false
 	router.Get("/", func(ctx Ctx[transformRequest]) (StringResp, error) {
 		called = true
 		return StringResp(ctx.Data().Value), nil
-	}, Op{Summary: "get request"})
+	}, Operation{Summary: "get request"})
 
 	req := httptest.NewRequest(http.MethodGet, "/?value=ok", nil)
 	rec := httptest.NewRecorder()
@@ -49,13 +49,13 @@ func TestRouterTransformsRequest(t *testing.T) {
 }
 
 func TestRouterTransformError(t *testing.T) {
-	router := New(Info{})
+	router := New(OAInfo{})
 
 	called := false
 	router.Get("/", func(Ctx[transformRequest]) (StringResp, error) {
 		called = true
 		return "", nil
-	}, Op{})
+	}, Operation{})
 
 	req := httptest.NewRequest(http.MethodGet, "/?value=fail", nil)
 	rec := httptest.NewRecorder()
@@ -66,11 +66,11 @@ func TestRouterTransformError(t *testing.T) {
 }
 
 func TestRouterWithoutTransformer(t *testing.T) {
-	router := New(Info{})
+	router := New(OAInfo{})
 
 	router.Get("/", func(ctx Ctx[plainRequest]) (StringResp, error) {
 		return StringResp(ctx.Data().Value), nil
-	}, Op{})
+	}, Operation{})
 
 	req := httptest.NewRequest(http.MethodGet, "/?value=ignored", nil)
 	rec := httptest.NewRecorder()
@@ -90,21 +90,21 @@ func TestRouterMethods(t *testing.T) {
 		method   string
 		register func(Router)
 	}{
-		{name: "get", method: http.MethodGet, register: func(r Router) { r.Get("/", handler, Op{}) }},
-		{name: "post", method: http.MethodPost, register: func(r Router) { r.Post("/", handler, Op{}) }},
-		{name: "put", method: http.MethodPut, register: func(r Router) { r.Put("/", handler, Op{}) }},
-		{name: "patch", method: http.MethodPatch, register: func(r Router) { r.Patch("/", handler, Op{}) }},
-		{name: "delete", method: http.MethodDelete, register: func(r Router) { r.Delete("/", handler, Op{}) }},
-		{name: "head", method: http.MethodHead, register: func(r Router) { r.Head("/", handler, Op{}) }},
-		{name: "options", method: http.MethodOptions, register: func(r Router) { r.Options("/", handler, Op{}) }},
+		{name: "get", method: http.MethodGet, register: func(r Router) { r.Get("/", handler, Operation{}) }},
+		{name: "post", method: http.MethodPost, register: func(r Router) { r.Post("/", handler, Operation{}) }},
+		{name: "put", method: http.MethodPut, register: func(r Router) { r.Put("/", handler, Operation{}) }},
+		{name: "patch", method: http.MethodPatch, register: func(r Router) { r.Patch("/", handler, Operation{}) }},
+		{name: "delete", method: http.MethodDelete, register: func(r Router) { r.Delete("/", handler, Operation{}) }},
+		{name: "head", method: http.MethodHead, register: func(r Router) { r.Head("/", handler, Operation{}) }},
+		{name: "options", method: http.MethodOptions, register: func(r Router) { r.Options("/", handler, Operation{}) }},
 		{name: "connect", method: http.MethodConnect, register: func(r Router) { r.Connect("/", handler) }},
-		{name: "trace", method: http.MethodTrace, register: func(r Router) { r.Trace("/", handler, Op{}) }},
+		{name: "trace", method: http.MethodTrace, register: func(r Router) { r.Trace("/", handler, Operation{}) }},
 		{name: "query", method: "QUERY", register: func(r Router) { r.Query("/", handler) }},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			router := New(Info{})
+			router := New(OAInfo{})
 			test.register(router)
 
 			req := httptest.NewRequest(test.method, "/?value=ok", nil)
