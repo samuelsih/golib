@@ -27,11 +27,9 @@ func TestNewOptions(t *testing.T) {
 		WithDetail("email is invalid"),
 		WithInstance("/requests/123"),
 		WithCode("invalid_request"),
-		WithErrors(map[string]any{
-			"email": []string{"required", "invalid"},
-			"profile": map[string]any{
-				"age": "must be positive",
-			},
+		WithErrors([]ErrorDetail{
+			{Location: "email", Message: "required"},
+			{Location: "profile.age", Message: "must be positive"},
 		}),
 	)
 
@@ -40,7 +38,10 @@ func TestNewOptions(t *testing.T) {
 	assert.Equal(t, p.Detail, "email is invalid")
 	assert.Equal(t, p.Instance, "/requests/123")
 	assert.Equal(t, p.Code, "invalid_request")
-	assert.True(t, reflect.DeepEqual(p.Errors["email"], []string{"required", "invalid"}))
+	assert.True(t, reflect.DeepEqual(p.Errors, []ErrorDetail{
+		{Location: "email", Message: "required"},
+		{Location: "profile.age", Message: "must be positive"},
+	}))
 }
 
 func TestProblemMarshalsRFC9457(t *testing.T) {
@@ -48,8 +49,8 @@ func TestProblemMarshalsRFC9457(t *testing.T) {
 		WithType("https://example.com/problems/validation"),
 		WithDetail("email is invalid"),
 		WithCode("invalid_request"),
-		WithErrors(map[string]any{
-			"profile": map[string]any{"age": "must be positive"},
+		WithErrors([]ErrorDetail{
+			{Location: "profile.age", Message: "must be positive"},
 		}),
 	)
 
@@ -61,8 +62,8 @@ func TestProblemMarshalsRFC9457(t *testing.T) {
 		"title":  "Unprocessable Entity",
 		"detail": "email is invalid",
 		"code":   "invalid_request",
-		"errors": map[string]any{
-			"profile": map[string]any{"age": "must be positive"},
+		"errors": []any{
+			map[string]any{"location": "profile.age", "message": "must be positive"},
 		},
 	}
 

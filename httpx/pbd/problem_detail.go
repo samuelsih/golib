@@ -15,15 +15,21 @@ const ContentType = "application/problem+json"
 // Option configures a Problem.
 type Option func(*Problem)
 
+// ErrorDetail describes a single validation or field error.
+type ErrorDetail struct {
+	Location string `json:"location"`
+	Message  string `json:"message"`
+}
+
 // Problem is an RFC 9457 problem details object.
 type Problem struct { //nolint:errname // "problem details" is the RFC 9457 name for this object.
-	Type     string         `json:"type,omitempty"`
-	Status   int            `json:"status"`
-	Title    string         `json:"title,omitempty"`
-	Detail   string         `json:"detail,omitempty"`
-	Instance string         `json:"instance,omitempty"`
-	Code     string         `json:"code,omitempty"`
-	Errors   map[string]any `json:"errors,omitempty"`
+	Type     string        `json:"type,omitempty"`
+	Status   int           `json:"status"`
+	Title    string        `json:"title,omitempty"`
+	Detail   string        `json:"detail,omitempty"`
+	Instance string        `json:"instance,omitempty"`
+	Code     string        `json:"code,omitempty"`
+	Errors   []ErrorDetail `json:"errors,omitempty"`
 
 	// Custom holds RFC 9457 extension members promoted into the object.
 	Custom map[string]any `json:"-"`
@@ -155,9 +161,8 @@ func WithCode(code string) Option {
 	}
 }
 
-// WithErrors sets the errors extension member. Values may be nested maps or
-// any JSON-marshalable value.
-func WithErrors(errs map[string]any) Option {
+// WithErrors sets the errors extension member.
+func WithErrors(errs []ErrorDetail) Option {
 	return func(p *Problem) {
 		p.Errors = errs
 	}
