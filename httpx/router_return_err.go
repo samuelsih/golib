@@ -15,7 +15,7 @@ type (
 )
 
 func defaultReterErrorHandler(w http.ResponseWriter, _ *http.Request, err error) {
-	if problem, ok := errors.AsType[*pbd.Problem](err); ok {
+	if problem, ok := errors.AsType[pbd.Problem](err); ok {
 		_ = problem.Write(w)
 		return
 	}

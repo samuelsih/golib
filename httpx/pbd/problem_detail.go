@@ -36,22 +36,22 @@ type Problem struct { //nolint:errname // "problem details" is the RFC 9457 name
 }
 
 // New creates a default Problem for the given HTTP status code.
-func New(statusCode int, opts ...Option) *Problem {
-	p := &Problem{
+func New(statusCode int, opts ...Option) Problem {
+	p := Problem{
 		Type:   "about:blank",
 		Status: statusCode,
 		Title:  http.StatusText(statusCode),
 	}
 
 	for _, opt := range opts {
-		opt(p)
+		opt(&p)
 	}
 
 	return p
 }
 
 // Error implements error.
-func (p *Problem) Error() string {
+func (p Problem) Error() string {
 	title := p.Title
 	if title == "" {
 		title = http.StatusText(p.Status)
@@ -65,7 +65,7 @@ func (p *Problem) Error() string {
 }
 
 // Write writes the problem to w as application/problem+json using its status code.
-func (p *Problem) Write(w http.ResponseWriter) error {
+func (p Problem) Write(w http.ResponseWriter) error {
 	body, err := json.Marshal(p)
 	if err != nil {
 		return err

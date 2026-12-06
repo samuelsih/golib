@@ -205,7 +205,7 @@ func TestMarshalJSONSupportsV1(t *testing.T) {
 	assert.Equal(t, reflect.DeepEqual(got, want), true)
 }
 
-func marshalToMap(t *testing.T, p *Problem) map[string]any {
+func marshalToMap(t *testing.T, p Problem) map[string]any {
 	t.Helper()
 
 	raw, err := json.Marshal(p)
