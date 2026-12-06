@@ -1,6 +1,7 @@
 package oas
 
 import (
+	"maps"
 	"net/http"
 
 	"github.com/guregu/null/v6"
@@ -39,7 +40,7 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 // OpenAPI returns the OpenAPI document with all registered operations.
 func (r *Router) OpenAPI() (OpenAPI, error) {
 	doc := r.oapi
-	doc.OpenAPI = "3.1.0"
+	doc.Version = "3.1.0"
 
 	return doc, nil
 }
@@ -105,6 +106,10 @@ func (r *Router) Query[I any, O Responder](path string, fn func(Ctx[I]) (O, erro
 func (r *Router) bindHandler[I any, O Responder](fn func(Ctx[I]) (O, error)) httpx.ReterHandlerFunc {
 	_, canTransformRequest := any((*I)(nil)).(Transformer)
 
+	if componentDefiner, ok := any((*I)(nil)).(ComponentDefiner); ok {
+		r.addComponentParameters(componentDefiner)
+	}
+
 	return func(w http.ResponseWriter, req *http.Request) error {
 		var data I
 
@@ -121,6 +126,23 @@ func (r *Router) bindHandler[I any, O Responder](fn func(Ctx[I]) (O, error)) htt
 
 		return out.WriteResponse(w)
 	}
+}
+
+func (r *Router) addComponentParameters(definer ComponentDefiner) {
+	parameters := NewReqSchema(definer).ToParameters()
+	if len(parameters) == 0 {
+		return
+	}
+
+	if !r.oapi.Components.Valid {
+		r.oapi.Components = null.ValueFrom(OAComponents{})
+	}
+
+	if r.oapi.Components.V.Parameters == nil {
+		r.oapi.Components.V.Parameters = make(map[string]OARefT[OAParameter], len(parameters))
+	}
+
+	maps.Copy(r.oapi.Components.V.Parameters, parameters)
 }
 
 func (r *Router) setOperation(path, method string, op Operation) {

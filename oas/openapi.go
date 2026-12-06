@@ -9,7 +9,7 @@ import (
 
 // OpenAPI is the root OpenAPI Object of an OpenAPI 3.1 document.
 type OpenAPI struct {
-	OpenAPI           string                              `json:"openapi"`
+	Version           string                              `json:"openapi"`
 	Info              OAInfo                              `json:"info"`
 	JSONSchemaDialect string                              `json:"jsonSchemaDialect,omitzero"`
 	Servers           []OAServer                          `json:"servers,omitempty"`
