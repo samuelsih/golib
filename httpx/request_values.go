@@ -329,6 +329,134 @@ func FormValueTime(r *http.Request, name, format string) (time.Time, error) {
 	return time.Parse(format, raw)
 }
 
+func Cookie(r *http.Request, name string) string {
+	c, err := r.Cookie(name)
+	if err != nil {
+		return ""
+	}
+
+	return c.Value
+}
+
+func CookieBool(r *http.Request, name string) (bool, error) {
+	raw := Cookie(r, name)
+	if raw == "" {
+		return false, nil
+	}
+
+	return strconv.ParseBool(raw)
+}
+
+func CookieInt(r *http.Request, name string) (int, error) {
+	raw := Cookie(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	return strconv.Atoi(raw)
+}
+
+func CookieInt32(r *http.Request, name string) (int32, error) {
+	raw := Cookie(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseInt(raw, 10, 32)
+	if err != nil {
+		return 0, err
+	}
+
+	return int32(v), nil
+}
+
+func CookieInt64(r *http.Request, name string) (int64, error) {
+	raw := Cookie(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	return strconv.ParseInt(raw, 10, 64)
+}
+
+func CookieUint(r *http.Request, name string) (uint, error) {
+	raw := Cookie(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseUint(raw, 10, strconv.IntSize)
+	if err != nil {
+		return 0, err
+	}
+
+	return uint(v), nil
+}
+
+func CookieFloat32(r *http.Request, name string) (float32, error) {
+	raw := Cookie(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseFloat(raw, 32)
+	if err != nil {
+		return 0, err
+	}
+
+	return float32(v), nil
+}
+
+func CookieFloat64(r *http.Request, name string) (float64, error) {
+	raw := Cookie(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	return strconv.ParseFloat(raw, 64)
+}
+
+func CookieUint32(r *http.Request, name string) (uint32, error) {
+	raw := Cookie(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	v, err := strconv.ParseUint(raw, 10, 32)
+	if err != nil {
+		return 0, err
+	}
+
+	return uint32(v), nil
+}
+
+func CookieUint64(r *http.Request, name string) (uint64, error) {
+	raw := Cookie(r, name)
+	if raw == "" {
+		return 0, nil
+	}
+
+	return strconv.ParseUint(raw, 10, 64)
+}
+
+func CookieUUID(r *http.Request, name string) (uuid.UUID, error) {
+	raw := Cookie(r, name)
+	if raw == "" {
+		return uuid.Nil(), nil
+	}
+
+	return uuid.Parse(raw)
+}
+
+func CookieTime(r *http.Request, name, format string) (time.Time, error) {
+	raw := Cookie(r, name)
+	if raw == "" {
+		return time.Time{}, nil
+	}
+
+	return time.Parse(format, raw)
+}
+
 func GetRespHeader(w http.ResponseWriter, name string) string {
 	return w.Header().Get(name)
 }
