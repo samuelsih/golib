@@ -10,7 +10,7 @@ import (
 	"github.com/samuelsih/golib/assert"
 )
 
-func testRequest(t *testing.T, r *Router, method, target string) *httptest.ResponseRecorder {
+func testRequest(t *testing.T, r *RouterStd, method, target string) *httptest.ResponseRecorder {
 	t.Helper()
 
 	rec := httptest.NewRecorder()
@@ -29,7 +29,7 @@ type traceRecorder struct {
 	calls []string
 }
 
-func (tr *traceRecorder) middleware(name string) Middleware {
+func (tr *traceRecorder) middleware(name string) MiddlewareStd {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 			tr.calls = append(tr.calls, name)
@@ -41,7 +41,7 @@ func (tr *traceRecorder) middleware(name string) Middleware {
 func TestRouterCustomNotFound(t *testing.T) {
 	var gotMethod, gotPath string
 
-	r := NewStdRouter()
+	r := NewRouterStd()
 	r.NotFound(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		gotMethod = req.Method
 		gotPath = req.URL.Path
@@ -58,8 +58,8 @@ func TestRouterCustomNotFound(t *testing.T) {
 }
 
 func TestRouterGroupNotFoundIsImmutable(t *testing.T) {
-	r := NewStdRouter()
-	r.Group(func(g *Router) {
+	r := NewRouterStd()
+	r.Group(func(g *RouterStd) {
 		g.NotFound(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusTeapot)
 			_, _ = io.WriteString(w, "group not found")
@@ -74,7 +74,7 @@ func TestRouterGroupNotFoundIsImmutable(t *testing.T) {
 func TestRouterNotFoundRunsMiddleware(t *testing.T) {
 	var trace traceRecorder
 
-	r := NewStdRouter()
+	r := NewRouterStd()
 	r.Use(trace.middleware("global-1"), trace.middleware("global-2"))
 	r.NotFound(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
@@ -90,7 +90,7 @@ func TestRouterNotFoundRunsMiddleware(t *testing.T) {
 func TestRouterMiddlewareOrder(t *testing.T) {
 	var trace traceRecorder
 
-	r := NewStdRouter()
+	r := NewRouterStd()
 	r.Use(trace.middleware("global-1"), trace.middleware("global-2"))
 	r.Get("/route", func(w http.ResponseWriter, _ *http.Request) {
 		trace.calls = append(trace.calls, "handler")
@@ -106,7 +106,7 @@ func TestRouterMiddlewareOrder(t *testing.T) {
 func TestRouterRouteMiddleware(t *testing.T) {
 	var trace traceRecorder
 
-	r := NewStdRouter()
+	r := NewRouterStd()
 	r.Get("/with", testHandler("with"), trace.middleware("route"))
 	r.Get("/without", testHandler("without"))
 
@@ -124,7 +124,7 @@ func TestRouterRouteMiddleware(t *testing.T) {
 func TestRouterUseAfterRouteRegistration(t *testing.T) {
 	var trace traceRecorder
 
-	r := NewStdRouter()
+	r := NewRouterStd()
 	r.Get("/early", testHandler("early"))
 	r.Use(trace.middleware("late"))
 	r.Get("/late", testHandler("late"))
@@ -154,20 +154,20 @@ func TestRouterGroup(t *testing.T) {
 
 	var trace traceRecorder
 
-	r := NewStdRouter()
+	r := NewRouterStd()
 	r.Use(trace.middleware("root"))
 	r.Get("/root", testHandler("root"))
 
-	r.Group(func(g *Router) {
+	r.Group(func(g *RouterStd) {
 		g.Use(trace.middleware("group"))
 		g.Get("/group", testHandler("group"))
-		g.Group(func(g *Router) {
+		g.Group(func(g *RouterStd) {
 			g.Use(trace.middleware("nested"))
 			g.Get("/nested", testHandler("nested"))
 		})
 	})
 
-	r.Group(func(g *Router) {
+	r.Group(func(g *RouterStd) {
 		g.Get("/sibling", testHandler("sibling"))
 	})
 

@@ -5,31 +5,31 @@ import (
 	"slices"
 )
 
-type Middleware func(http.Handler) http.Handler
+type MiddlewareStd func(http.Handler) http.Handler
 
-type Router struct {
+type RouterStd struct {
 	*http.ServeMux
-	middlewares []Middleware
+	middlewares []MiddlewareStd
 	notFound    http.Handler
 }
 
-func NewStdRouter() *Router {
-	return &Router{
+func NewRouterStd() *RouterStd {
+	return &RouterStd{
 		ServeMux:    http.NewServeMux(),
-		middlewares: make([]Middleware, 0),
+		middlewares: make([]MiddlewareStd, 0),
 		notFound:    http.NotFoundHandler(),
 	}
 }
 
-func (r *Router) NotFound(f http.Handler) {
+func (r *RouterStd) NotFound(f http.Handler) {
 	r.notFound = f
 }
 
-func (r *Router) Use(mws ...Middleware) {
+func (r *RouterStd) Use(mws ...MiddlewareStd) {
 	r.middlewares = append(r.middlewares, mws...)
 }
 
-func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+func (r *RouterStd) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	_, pattern := r.Handler(req)
 
 	if pattern == "" {
@@ -40,59 +40,59 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	r.ServeMux.ServeHTTP(w, req)
 }
 
-func (r *Router) Group(fn func(r *Router)) {
-	fn(&Router{
+func (r *RouterStd) Group(fn func(r *RouterStd)) {
+	fn(&RouterStd{
 		ServeMux:    r.ServeMux,
 		middlewares: slices.Clone(r.middlewares),
 		notFound:    r.notFound,
 	})
 }
 
-func (r *Router) Get(path string, fn http.HandlerFunc, mws ...Middleware) {
+func (r *RouterStd) Get(path string, fn http.HandlerFunc, mws ...MiddlewareStd) {
 	r.handle(http.MethodGet, path, fn, mws)
 }
 
-func (r *Router) Post(path string, fn http.HandlerFunc, mws ...Middleware) {
+func (r *RouterStd) Post(path string, fn http.HandlerFunc, mws ...MiddlewareStd) {
 	r.handle(http.MethodPost, path, fn, mws)
 }
 
-func (r *Router) Put(path string, fn http.HandlerFunc, mws ...Middleware) {
+func (r *RouterStd) Put(path string, fn http.HandlerFunc, mws ...MiddlewareStd) {
 	r.handle(http.MethodPut, path, fn, mws)
 }
 
-func (r *Router) Patch(path string, fn http.HandlerFunc, mws ...Middleware) {
+func (r *RouterStd) Patch(path string, fn http.HandlerFunc, mws ...MiddlewareStd) {
 	r.handle(http.MethodPatch, path, fn, mws)
 }
 
-func (r *Router) Delete(path string, fn http.HandlerFunc, mws ...Middleware) {
+func (r *RouterStd) Delete(path string, fn http.HandlerFunc, mws ...MiddlewareStd) {
 	r.handle(http.MethodDelete, path, fn, mws)
 }
 
-func (r *Router) Head(path string, fn http.HandlerFunc, mws ...Middleware) {
+func (r *RouterStd) Head(path string, fn http.HandlerFunc, mws ...MiddlewareStd) {
 	r.handle(http.MethodHead, path, fn, mws)
 }
 
-func (r *Router) Options(path string, fn http.HandlerFunc, mws ...Middleware) {
+func (r *RouterStd) Options(path string, fn http.HandlerFunc, mws ...MiddlewareStd) {
 	r.handle(http.MethodOptions, path, fn, mws)
 }
 
-func (r *Router) Connect(path string, fn http.HandlerFunc, mws ...Middleware) {
+func (r *RouterStd) Connect(path string, fn http.HandlerFunc, mws ...MiddlewareStd) {
 	r.handle(http.MethodConnect, path, fn, mws)
 }
 
-func (r *Router) Trace(path string, fn http.HandlerFunc, mws ...Middleware) {
+func (r *RouterStd) Trace(path string, fn http.HandlerFunc, mws ...MiddlewareStd) {
 	r.handle(http.MethodTrace, path, fn, mws)
 }
 
-func (r *Router) Query(path string, fn http.HandlerFunc, mws ...Middleware) {
+func (r *RouterStd) Query(path string, fn http.HandlerFunc, mws ...MiddlewareStd) {
 	r.handle("QUERY", path, fn, mws)
 }
 
-func (r *Router) handle(method, path string, fn http.HandlerFunc, mx []Middleware) {
+func (r *RouterStd) handle(method, path string, fn http.HandlerFunc, mx []MiddlewareStd) {
 	r.Handle(method+" "+path, r.wrap(fn, mx))
 }
 
-func (r *Router) wrap(fn http.HandlerFunc, mws []Middleware) http.Handler {
+func (r *RouterStd) wrap(fn http.HandlerFunc, mws []MiddlewareStd) http.Handler {
 	out := http.Handler(fn)
 
 	mws = append(slices.Clone(r.middlewares), mws...)

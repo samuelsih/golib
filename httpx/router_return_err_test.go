@@ -11,7 +11,7 @@ import (
 	"github.com/samuelsih/golib/httpx/pbd"
 )
 
-func testReterRequest(t *testing.T, r *ReterRouter, method, target string) *httptest.ResponseRecorder {
+func testErrorRequest(t *testing.T, r *Router, method, target string) *httptest.ResponseRecorder {
 	t.Helper()
 
 	rec := httptest.NewRecorder()
@@ -20,12 +20,12 @@ func testReterRequest(t *testing.T, r *ReterRouter, method, target string) *http
 	return rec
 }
 
-func TestRouterReterCustomErrorHandler(t *testing.T) {
+func TestRouterCustomErrorHandler(t *testing.T) {
 	wantErr := errors.New("boom")
 
 	var gotErr error
 
-	r := NewReterRouter()
+	r := NewRouter()
 	r.Get("/route", func(http.ResponseWriter, *http.Request) error {
 		return wantErr
 	})
@@ -36,14 +36,14 @@ func TestRouterReterCustomErrorHandler(t *testing.T) {
 		_, _ = io.WriteString(w, "handled")
 	}
 
-	rec := testReterRequest(t, r, http.MethodGet, "/route")
+	rec := testErrorRequest(t, r, http.MethodGet, "/route")
 	assert.Equal(t, rec.Code, http.StatusBadGateway)
 	assert.Equal(t, rec.Body.String(), "handled")
 	assert.Equal(t, gotErr, wantErr)
 }
 
-func TestRouterReterDefaultErrorHandler(t *testing.T) {
-	r := NewReterRouter()
+func TestRouterDefaultErrorHandler(t *testing.T) {
+	r := NewRouter()
 	r.Get("/generic", func(http.ResponseWriter, *http.Request) error {
 		return errors.New("sensitive detail")
 	})
@@ -51,20 +51,20 @@ func TestRouterReterDefaultErrorHandler(t *testing.T) {
 		return pbd.New(http.StatusUnprocessableEntity, pbd.WithDetail("invalid email"))
 	})
 
-	rec := testReterRequest(t, r, http.MethodGet, "/generic")
+	rec := testErrorRequest(t, r, http.MethodGet, "/generic")
 	assert.Equal(t, rec.Code, http.StatusInternalServerError)
 	assert.Equal(t, rec.Body.String(), "Internal Server Error\n")
 
-	rec = testReterRequest(t, r, http.MethodGet, "/problem")
+	rec = testErrorRequest(t, r, http.MethodGet, "/problem")
 	assert.Equal(t, rec.Code, http.StatusUnprocessableEntity)
 	assert.Equal(t, rec.Header().Get("Content-Type"), pbd.ContentType)
 }
 
-func TestRouterReterMiddlewareOrder(t *testing.T) {
+func TestRouterErrorMiddlewareOrder(t *testing.T) {
 	var calls []string
 
-	trace := func(name string) ReterMiddleware {
-		return func(next ReterHandlerFunc) ReterHandlerFunc {
+	trace := func(name string) Middleware {
+		return func(next HandlerFunc) HandlerFunc {
 			return func(w http.ResponseWriter, req *http.Request) error {
 				calls = append(calls, name)
 				return next(w, req)
@@ -72,7 +72,7 @@ func TestRouterReterMiddlewareOrder(t *testing.T) {
 		}
 	}
 
-	r := NewReterRouter()
+	r := NewRouter()
 	r.Use(trace("global-1"), trace("global-2"))
 	r.errorHandler = func(w http.ResponseWriter, _ *http.Request, _ error) {
 		calls = append(calls, "error")
@@ -83,17 +83,17 @@ func TestRouterReterMiddlewareOrder(t *testing.T) {
 		return errors.New("boom")
 	}, trace("route-1"), trace("route-2"))
 
-	rec := testReterRequest(t, r, http.MethodGet, "/route")
+	rec := testErrorRequest(t, r, http.MethodGet, "/route")
 	assert.Equal(t, rec.Code, http.StatusOK)
 	assert.Equal(t, rec.Body.String(), "error")
 	assert.Equal(t, calls, []string{"global-1", "global-2", "route-1", "route-2", "handler", "error"})
 }
 
-func TestRouterReterNotFound(t *testing.T) {
+func TestRouterNotFound(t *testing.T) {
 	var calls []string
 
-	r := NewReterRouter()
-	r.Use(func(next ReterHandlerFunc) ReterHandlerFunc {
+	r := NewRouter()
+	r.Use(func(next HandlerFunc) HandlerFunc {
 		return func(w http.ResponseWriter, req *http.Request) error {
 			calls = append(calls, "middleware")
 			return next(w, req)
@@ -107,7 +107,7 @@ func TestRouterReterNotFound(t *testing.T) {
 		return errors.New("missing")
 	})
 
-	rec := testReterRequest(t, r, http.MethodGet, "/missing")
+	rec := testErrorRequest(t, r, http.MethodGet, "/missing")
 	assert.Equal(t, rec.Code, http.StatusTeapot)
 	assert.Equal(t, calls, []string{"middleware", "error"})
 }
