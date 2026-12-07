@@ -10,25 +10,25 @@ import (
 
 // Router registers handlers on an httpx router.
 type Router struct {
-	r    *httpx.ReterRouter
+	r    *httpx.Router
 	oapi OpenAPI
 }
 
 // New creates a Router with the given OpenAPI info.
 func New(info OAInfo) Router {
 	return Router{
-		r:    httpx.NewReterRouter(),
+		r:    httpx.NewRouter(),
 		oapi: OpenAPI{Info: info},
 	}
 }
 
 // Router returns the underlying httpx router.
-func (r *Router) Router() *httpx.ReterRouter {
+func (r *Router) Router() *httpx.Router {
 	return r.r
 }
 
 // Use appends middlewares to the underlying router.
-func (r *Router) Use(middlewares ...httpx.ReterMiddleware) {
+func (r *Router) Use(middlewares ...httpx.Middleware) {
 	r.r.Use(middlewares...)
 }
 
@@ -103,7 +103,7 @@ func (r *Router) Query[I any, O Responder](path string, fn func(Ctx[I]) (O, erro
 	r.r.Query(path, r.bindHandler(fn))
 }
 
-func (r *Router) bindHandler[I any, O Responder](fn func(Ctx[I]) (O, error)) httpx.ReterHandlerFunc {
+func (r *Router) bindHandler[I any, O Responder](fn func(Ctx[I]) (O, error)) httpx.HandlerFunc {
 	_, canTransformRequest := any((*I)(nil)).(Transformer)
 
 	if componentDefiner, ok := any((*I)(nil)).(ComponentDefiner); ok {
