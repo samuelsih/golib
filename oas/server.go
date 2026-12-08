@@ -37,8 +37,8 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	r.r.ServeHTTP(w, req)
 }
 
-// OpenAPI returns the OpenAPI document with all registered operations.
-func (r *Router) OpenAPI() (OpenAPI, error) {
+// OpenAPIDoc returns the OpenAPI document with all registered operations.
+func (r *Router) OpenAPIDoc() (OpenAPI, error) {
 	doc := r.oapi
 	doc.Version = "3.1.0"
 

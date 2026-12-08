@@ -43,7 +43,7 @@ func TestRouterTransformsRequest(t *testing.T) {
 	assert.Equal(t, rec.Code, http.StatusOK)
 	assert.Equal(t, rec.Body.String(), "ok")
 
-	doc, err := router.OpenAPI()
+	doc, err := router.OpenAPIDoc()
 	assert.NoError(t, err)
 	assert.NotNil(t, doc.Paths["/"].Value)
 }

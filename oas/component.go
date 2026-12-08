@@ -2,11 +2,17 @@ package oas
 
 import (
 	"fmt"
+	"net/http"
 	"reflect"
 
 	"github.com/guregu/null/v6"
 	"github.com/samuelsih/golib/reflectx"
 )
+
+// Transformer used by the request data struct to insert from the http.Request.
+type Transformer interface {
+	Transform(*http.Request) error
+}
 
 // ComponentDefiner is implemented by request structs that define OpenAPI
 // properties for their tagged fields.

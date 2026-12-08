@@ -91,12 +91,12 @@ func (p Property) RequestFuncFor(tag TagType) RequestFunc {
 				return CommentFunc("oas: %s requires timeFormat or timeFormatRaw", p.FieldName)
 			}
 
-			return p.Bind(p.value, fmt.Sprintf("oas.PathValueTime(req, %q, %s)", p.ParamName, format))
+			return p.Bind(p.value, fmt.Sprintf("httpx.PathValueTime(req, %q, %s)", p.ParamName, format))
 		}
 
 		switch p.value.kind {
 		case KindUint, KindFloat32, KindFloat64, KindUint32, KindUint64:
-			return p.Bind(p.value, fmt.Sprintf("oas.PathValue%s(req, %q)", p.value.Suffix(), p.ParamName))
+			return p.Bind(p.value, fmt.Sprintf("httpx.PathValue%s(req, %q)", p.value.Suffix(), p.ParamName))
 		}
 
 		return p.Bind(p.value, fmt.Sprintf("req.PathValue(%q)", p.ParamName))

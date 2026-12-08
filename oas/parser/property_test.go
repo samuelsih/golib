@@ -23,107 +23,107 @@ func TestPropertyRequestFuncs(t *testing.T) {
 		{
 			name:     "query string",
 			property: NewProperty("Page", types.Typ[types.String], ValueType{kind: KindString}, FieldTag{Type: TagTypeQuery, Value: "page"}),
-			want:     `r.Page = oas.QueryParam(req, "page")`,
+			want:     `r.Page = httpx.QueryParam(req, "page")`,
 		},
 		{
 			name:     "query int",
 			property: NewProperty("Page", types.Typ[types.Int], ValueType{kind: KindInt}, FieldTag{Type: TagTypeQuery, Value: "page"}),
-			want:     "page, err := oas.QueryParamInt(req, \"page\")\nif err != nil {\n\treturn err\n}\nr.Page = page",
+			want:     "page, err := httpx.QueryParamInt(req, \"page\")\nif err != nil {\n\treturn err\n}\nr.Page = page",
 		},
 		{
 			name:     "header int32",
 			property: NewProperty("Count", types.Typ[types.Int32], ValueType{kind: KindInt32}, FieldTag{Type: TagTypeHeader, Value: "count"}),
-			want:     "count, err := oas.GetReqHeaderInt32(req, \"count\")\nif err != nil {\n\treturn err\n}\nr.Count = count",
+			want:     "count, err := httpx.GetReqHeaderInt32(req, \"count\")\nif err != nil {\n\treturn err\n}\nr.Count = count",
 		},
 		{
 			name:     "cookie UUID",
 			property: NewProperty("Session", types.Typ[types.String], ValueType{kind: KindUUID}, FieldTag{Type: TagTypeCookie, Value: "session"}),
-			want:     "session, err := oas.CookieUUID(req, \"session\")\nif err != nil {\n\treturn err\n}\nr.Session = session",
+			want:     "session, err := httpx.CookieUUID(req, \"session\")\nif err != nil {\n\treturn err\n}\nr.Session = session",
 		},
 		{
 			name:     "form int64",
 			property: NewProperty("Limit", types.Typ[types.Int64], ValueType{kind: KindInt64}, FieldTag{Type: TagTypeForm, Value: "limit"}),
-			want:     "limit, err := oas.FormValueInt64(req, \"limit\")\nif err != nil {\n\treturn err\n}\nr.Limit = limit",
+			want:     "limit, err := httpx.FormValueInt64(req, \"limit\")\nif err != nil {\n\treturn err\n}\nr.Limit = limit",
 		},
 		{
 			name:     "path uint",
 			property: NewProperty("Value", types.Typ[types.Uint], ValueType{kind: KindUint}, FieldTag{Type: TagTypePath, Value: "value"}),
-			want:     "value, err := oas.PathValueUint(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
+			want:     "value, err := httpx.PathValueUint(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
 		},
 		{
 			name:     "path float32",
 			property: NewProperty("Value", types.Typ[types.Float32], ValueType{kind: KindFloat32}, FieldTag{Type: TagTypePath, Value: "value"}),
-			want:     "value, err := oas.PathValueFloat32(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
+			want:     "value, err := httpx.PathValueFloat32(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
 		},
 		{
 			name:     "path float64",
 			property: NewProperty("Value", types.Typ[types.Float64], ValueType{kind: KindFloat64}, FieldTag{Type: TagTypePath, Value: "value"}),
-			want:     "value, err := oas.PathValueFloat64(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
+			want:     "value, err := httpx.PathValueFloat64(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
 		},
 		{
 			name:     "path uint32",
 			property: NewProperty("Value", types.Typ[types.Uint32], ValueType{kind: KindUint32}, FieldTag{Type: TagTypePath, Value: "value"}),
-			want:     "value, err := oas.PathValueUint32(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
+			want:     "value, err := httpx.PathValueUint32(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
 		},
 		{
 			name:     "path uint64",
 			property: NewProperty("Value", types.Typ[types.Uint64], ValueType{kind: KindUint64}, FieldTag{Type: TagTypePath, Value: "value"}),
-			want:     "value, err := oas.PathValueUint64(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
+			want:     "value, err := httpx.PathValueUint64(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
 		},
 		{
 			name:     "query uint",
 			property: NewProperty("Count", types.Typ[types.Uint], ValueType{kind: KindUint}, FieldTag{Type: TagTypeQuery, Value: "count"}),
-			want:     "count, err := oas.QueryParamUint(req, \"count\")\nif err != nil {\n\treturn err\n}\nr.Count = count",
+			want:     "count, err := httpx.QueryParamUint(req, \"count\")\nif err != nil {\n\treturn err\n}\nr.Count = count",
 		},
 		{
 			name:     "query uint32",
 			property: NewProperty("Count", types.Typ[types.Uint32], ValueType{kind: KindUint32}, FieldTag{Type: TagTypeQuery, Value: "count"}),
-			want:     "count, err := oas.QueryParamUint32(req, \"count\")\nif err != nil {\n\treturn err\n}\nr.Count = count",
+			want:     "count, err := httpx.QueryParamUint32(req, \"count\")\nif err != nil {\n\treturn err\n}\nr.Count = count",
 		},
 		{
 			name:     "header float64",
 			property: NewProperty("Ratio", types.Typ[types.Float64], ValueType{kind: KindFloat64}, FieldTag{Type: TagTypeHeader, Value: "ratio"}),
-			want:     "ratio, err := oas.GetReqHeaderFloat64(req, \"ratio\")\nif err != nil {\n\treturn err\n}\nr.Ratio = ratio",
+			want:     "ratio, err := httpx.GetReqHeaderFloat64(req, \"ratio\")\nif err != nil {\n\treturn err\n}\nr.Ratio = ratio",
 		},
 		{
 			name:     "cookie float32",
 			property: NewProperty("Ratio", types.Typ[types.Float32], ValueType{kind: KindFloat32}, FieldTag{Type: TagTypeCookie, Value: "ratio"}),
-			want:     "ratio, err := oas.CookieFloat32(req, \"ratio\")\nif err != nil {\n\treturn err\n}\nr.Ratio = ratio",
+			want:     "ratio, err := httpx.CookieFloat32(req, \"ratio\")\nif err != nil {\n\treturn err\n}\nr.Ratio = ratio",
 		},
 		{
 			name:     "form uint64",
 			property: NewProperty("Count", types.Typ[types.Uint64], ValueType{kind: KindUint64}, FieldTag{Type: TagTypeForm, Value: "count"}),
-			want:     "count, err := oas.FormValueUint64(req, \"count\")\nif err != nil {\n\treturn err\n}\nr.Count = count",
+			want:     "count, err := httpx.FormValueUint64(req, \"count\")\nif err != nil {\n\treturn err\n}\nr.Count = count",
 		},
 		{
 			name:     "path time",
 			property: NewProperty("StartAt", nil, ValueType{kind: KindTime}, FieldTag{Type: TagTypePath, Value: "start_at", TimeFormat: "time.RFC3339"}),
-			want:     "startAt, err := oas.PathValueTime(req, \"start_at\", time.RFC3339)\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
+			want:     "startAt, err := httpx.PathValueTime(req, \"start_at\", time.RFC3339)\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
 		},
 		{
 			name:     "query time",
 			property: NewProperty("StartAt", nil, ValueType{kind: KindTime}, FieldTag{Type: TagTypeQuery, Value: "start_at", TimeFormat: "time.RFC3339"}),
-			want:     "startAt, err := oas.QueryParamTime(req, \"start_at\", time.RFC3339)\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
+			want:     "startAt, err := httpx.QueryParamTime(req, \"start_at\", time.RFC3339)\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
 		},
 		{
 			name:     "header time raw",
 			property: NewProperty("StartAt", nil, ValueType{kind: KindTime}, FieldTag{Type: TagTypeHeader, Value: "start_at", TimeFormatRaw: "2006-01-02"}),
-			want:     "startAt, err := oas.GetReqHeaderTime(req, \"start_at\", \"2006-01-02\")\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
+			want:     "startAt, err := httpx.GetReqHeaderTime(req, \"start_at\", \"2006-01-02\")\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
 		},
 		{
 			name:     "cookie time raw",
 			property: NewProperty("StartAt", nil, ValueType{kind: KindTime}, FieldTag{Type: TagTypeCookie, Value: "start_at", TimeFormatRaw: "2006-01-02"}),
-			want:     "startAt, err := oas.CookieTime(req, \"start_at\", \"2006-01-02\")\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
+			want:     "startAt, err := httpx.CookieTime(req, \"start_at\", \"2006-01-02\")\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
 		},
 		{
 			name:     "form time",
 			property: NewProperty("StartAt", nil, ValueType{kind: KindTime}, FieldTag{Type: TagTypeForm, Value: "start_at", TimeFormat: "time.RFC3339"}),
-			want:     "startAt, err := oas.FormValueTime(req, \"start_at\", time.RFC3339)\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
+			want:     "startAt, err := httpx.FormValueTime(req, \"start_at\", time.RFC3339)\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
 		},
 		{
 			name:     "pointer time",
 			property: NewProperty("StartAt", nil, ValueType{kind: KindTime, pointer: true}, FieldTag{Type: TagTypeQuery, Value: "start_at", TimeFormat: "time.RFC3339"}),
-			want:     "startAt, err := oas.QueryParamTime(req, \"start_at\", time.RFC3339)\nif err != nil {\n\treturn err\n}\nr.StartAt = &startAt",
+			want:     "startAt, err := httpx.QueryParamTime(req, \"start_at\", time.RFC3339)\nif err != nil {\n\treturn err\n}\nr.StartAt = &startAt",
 		},
 		{
 			name:     "time missing format",
@@ -133,7 +133,7 @@ func TestPropertyRequestFuncs(t *testing.T) {
 		{
 			name:     "time both formats",
 			property: NewProperty("StartAt", nil, ValueType{kind: KindTime}, FieldTag{Type: TagTypeQuery, Value: "start_at", TimeFormat: "time.RFC3339", TimeFormatRaw: "2006-01-02"}),
-			want:     "startAt, err := oas.QueryParamTime(req, \"start_at\", time.RFC3339)\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
+			want:     "startAt, err := httpx.QueryParamTime(req, \"start_at\", time.RFC3339)\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
 		},
 		{
 			name:     "unsupported tag",
@@ -185,9 +185,9 @@ func TestPropertyAssignAndBind(t *testing.T) {
 
 	t.Run("bind pointer named", func(t *testing.T) {
 		property := NewProperty("Count", types.Typ[types.Int], ValueType{kind: KindInt, pointer: true, named: true, name: "Count"}, FieldTag{Type: TagTypeQuery, Value: "count"})
-		want := "count, err := oas.QueryParamInt(req, \"count\")\nif err != nil {\n\treturn err\n}\ncountValue := Count(count)\nr.Count = &countValue"
+		want := "count, err := httpx.QueryParamInt(req, \"count\")\nif err != nil {\n\treturn err\n}\ncountValue := Count(count)\nr.Count = &countValue"
 
-		assert.Equal(t, property.Bind(property.value, `oas.QueryParamInt(req, "count")`).String(), want)
+		assert.Equal(t, property.Bind(property.value, `httpx.QueryParamInt(req, "count")`).String(), want)
 	})
 }
 

@@ -13,9 +13,10 @@ import (
 )
 
 const (
-	httpImport = "net/http"
-	timeImport = "time"
-	oasImport  = "github.com/samuelsih/golib/oas"
+	httpImport  = "net/http"
+	timeImport  = "time"
+	oasImport   = "github.com/samuelsih/golib/oas"
+	httpxImport = "github.com/samuelsih/golib/httpx"
 )
 
 // WriteGeneratedFunction writes the generated Transform method beneath the
@@ -197,6 +198,16 @@ func MissingImports(file *ast.File, generated string) ([]string, error) {
 			}
 
 			missing = append(missing, oasImport)
+		}
+	}
+
+	if strings.Contains(generated, "httpx.") {
+		if name, ok := imports[httpxImport]; !ok || name != "httpx" {
+			if ok {
+				return nil, fmt.Errorf("import %q has alias %q, want %q", httpxImport, name, "httpx")
+			}
+
+			missing = append(missing, httpxImport)
 		}
 	}
 

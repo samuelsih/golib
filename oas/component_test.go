@@ -162,7 +162,7 @@ func TestRouterAddsComponentParameters(t *testing.T) {
 		return "", nil
 	}, Operation{})
 
-	doc, err := router.OpenAPI()
+	doc, err := router.OpenAPIDoc()
 	assert.NoError(t, err)
 	assert.True(t, doc.Components.Valid)
 

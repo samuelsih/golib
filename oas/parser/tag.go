@@ -36,13 +36,13 @@ func (t TagType) IsKnown() bool {
 func (t TagType) Reader() (string, bool) {
 	switch t {
 	case TagTypeHeader:
-		return "oas.GetReqHeader", true
+		return "httpx.GetReqHeader", true
 	case TagTypeQuery:
-		return "oas.QueryParam", true
+		return "httpx.QueryParam", true
 	case TagTypeCookie:
-		return "oas.Cookie", true
+		return "httpx.Cookie", true
 	case TagTypeForm:
-		return "oas.FormValue", true
+		return "httpx.FormValue", true
 	default:
 		return "", false
 	}
