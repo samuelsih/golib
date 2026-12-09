@@ -1,11 +1,16 @@
 package oas
 
 import (
+	"encoding/json/v2"
+	"fmt"
 	"maps"
 	"net/http"
+	urlpath "path"
+	"strings"
 
 	"github.com/guregu/null/v6"
 	"github.com/samuelsih/golib/httpx"
+	"github.com/samuelsih/golib/oas/scalar"
 )
 
 // Router registers handlers on an httpx router.
@@ -43,6 +48,57 @@ func (r *Router) OpenAPIDoc() (OpenAPI, error) {
 	doc.Version = "3.1.0"
 
 	return doc, nil
+}
+
+// ServeOpenAPIDoc serves the OpenAPI document and a Scalar API reference at path.
+func (r *Router) ServeOpenAPIDoc(path string) error {
+	if !strings.HasPrefix(path, "/") {
+		return fmt.Errorf("oas: OpenAPI docs path %q must start with /", path)
+	}
+
+	base := urlpath.Clean(path)
+	scriptPath := urlpath.Join(base, "scalar", "standalone.js")
+	specPath := urlpath.Join(base, "openapi.json")
+
+	uiPath := base
+	if base == "/" {
+		uiPath = "/{$}"
+	}
+
+	r.r.Get(uiPath, func(w http.ResponseWriter, _ *http.Request) error {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+
+		return scalar.WritePage(w, scriptPath, specPath)
+	})
+
+	r.r.Get(scriptPath, func(w http.ResponseWriter, _ *http.Request) error {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+
+		_, err := scalar.WriteScript(w)
+		return err
+	})
+
+	r.r.Get(specPath, func(w http.ResponseWriter, _ *http.Request) error {
+		doc, err := r.OpenAPIDoc()
+		if err != nil {
+			return err
+		}
+
+		body, err := json.Marshal(doc)
+		if err != nil {
+			return err
+		}
+
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+
+		_, err = w.Write(body)
+		return err
+	})
+
+	return nil
 }
 
 // Get registers a documented GET route.

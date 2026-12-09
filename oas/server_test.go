@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/samuelsih/golib/assert"
@@ -78,6 +79,48 @@ func TestRouterWithoutTransformer(t *testing.T) {
 
 	assert.Equal(t, rec.Code, http.StatusOK)
 	assert.Equal(t, rec.Body.String(), "")
+}
+
+func TestRouterServesOpenAPIDoc(t *testing.T) {
+	router := New(OAInfo{Title: "test", Version: "1"})
+	router.Get("/ping", func(Ctx[plainRequest]) (StringResp, error) {
+		return "pong", nil
+	}, Operation{Summary: "ping"})
+
+	assert.NoError(t, router.ServeOpenAPIDoc("/docs"))
+
+	t.Run("page", func(t *testing.T) {
+		rec := serveRequest(router, http.MethodGet, "/docs")
+		assert.Equal(t, rec.Code, http.StatusOK)
+		assert.True(t, strings.Contains(rec.Body.String(), "/docs/scalar/standalone.js"))
+		assert.True(t, strings.Contains(rec.Body.String(), "/docs/openapi.json"))
+	})
+
+	t.Run("spec", func(t *testing.T) {
+		rec := serveRequest(router, http.MethodGet, "/docs/openapi.json")
+		assert.Equal(t, rec.Code, http.StatusOK)
+		assert.True(t, strings.Contains(rec.Body.String(), `"title":"test"`))
+		assert.True(t, strings.Contains(rec.Body.String(), "/ping"))
+	})
+
+	t.Run("script", func(t *testing.T) {
+		rec := serveRequest(router, http.MethodGet, "/docs/scalar/standalone.js")
+		assert.Equal(t, rec.Code, http.StatusOK)
+		assert.Equal(t, rec.Header().Get("Content-Type"), "text/javascript; charset=utf-8")
+		assert.True(t, rec.Body.Len() > 0)
+	})
+}
+
+func TestRouterServeOpenAPIDocRejectsRelativePath(t *testing.T) {
+	router := New(OAInfo{})
+	assert.NotNil(t, router.ServeOpenAPIDoc("docs"))
+}
+
+func serveRequest(router Router, method, target string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(method, target, nil))
+
+	return rec
 }
 
 func TestRouterMethods(t *testing.T) {
