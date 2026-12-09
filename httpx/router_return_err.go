@@ -49,6 +49,10 @@ func (r *Router) NotFound(fn HandlerFunc) {
 	r.notFound = fn
 }
 
+func (r *Router) ErrorHandler(e ErrorHandler) {
+	r.errorHandler = e
+}
+
 func (r *Router) Use(mws ...Middleware) {
 	r.middlewares = append(r.middlewares, mws...)
 }
