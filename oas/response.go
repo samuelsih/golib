@@ -47,6 +47,10 @@ func (r JSONResp[T]) WriteResponse(w http.ResponseWriter, _ *http.Request) error
 type ByteResp []byte
 
 func (r ByteResp) WriteResponse(w http.ResponseWriter, _ *http.Request) error {
+	if w.Header().Get("Content-Type") == "" {
+		w.Header().Set("Content-Type", "application/octet-stream")
+	}
+
 	if _, err := w.Write(r); err != nil {
 		return fmt.Errorf("oas: write response body: %w", err)
 	}
@@ -58,7 +62,11 @@ func (r ByteResp) WriteResponse(w http.ResponseWriter, _ *http.Request) error {
 type StringResp string
 
 func (r StringResp) WriteResponse(w http.ResponseWriter, _ *http.Request) error {
-	if _, err := io.WriteString(w, string(r)); err != nil {
+	if w.Header().Get("Content-Type") == "" {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	}
+
+	if _, err := w.Write(stringx.UnsafeToBytes(string(r))); err != nil {
 		return fmt.Errorf("oas: write response body: %w", err)
 	}
 
@@ -73,7 +81,7 @@ func (r HTMLResp) WriteResponse(w http.ResponseWriter, _ *http.Request) error {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	}
 
-	if _, err := io.WriteString(w, string(r)); err != nil {
+	if _, err := w.Write(stringx.UnsafeToBytes(string(r))); err != nil {
 		return fmt.Errorf("oas: write response body: %w", err)
 	}
 

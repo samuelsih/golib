@@ -192,8 +192,8 @@ func (r *Router) Query[I any, O Responder](path string, fn func(Ctx[I]) (O, erro
 func (r *Router) bindHandler[I any, O Responder](fn func(Ctx[I]) (O, error)) httpx.HandlerFunc {
 	_, canTransformRequest := any((*I)(nil)).(Transformer)
 
-	if componentDefiner, ok := any((*I)(nil)).(ComponentDefiner); ok {
-		r.addComponentParameters(componentDefiner)
+	if componentDefiner, ok := any((*I)(nil)).(RequestDefiner); ok {
+		r.addRequestComponents(componentDefiner)
 	}
 
 	return func(w http.ResponseWriter, req *http.Request) error {
@@ -214,7 +214,7 @@ func (r *Router) bindHandler[I any, O Responder](fn func(Ctx[I]) (O, error)) htt
 	}
 }
 
-func (r *Router) addComponentParameters(definer ComponentDefiner) {
+func (r *Router) addRequestComponents(definer RequestDefiner) {
 	parameters := NewReqSchema(definer).ToParameters()
 	if len(parameters) == 0 {
 		return

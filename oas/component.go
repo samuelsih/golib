@@ -14,10 +14,16 @@ type Transformer interface {
 	Transform(*http.Request) error
 }
 
-// ComponentDefiner is implemented by request structs that define OpenAPI
+// RequestDefiner is implemented by request structs that define OpenAPI
 // properties for their tagged fields.
-type ComponentDefiner interface {
+type RequestDefiner interface {
 	DefineReqSchema(ReqSchema)
+}
+
+// ResponseDefiner is implemented by response types that define OpenAPI
+// response headers and content.
+type ResponseDefiner interface {
+	DefineRespSchema(RespSchema)
 }
 
 // FieldBinding is the OpenAPI name and location of a struct field.
@@ -30,7 +36,7 @@ type FieldBinding struct {
 type Prop[T any] struct {
 	Name       string
 	In         OAParameterIn
-	Definition Definition[T]
+	Definition ReqDefinition[T]
 }
 
 type prop interface {
@@ -48,20 +54,7 @@ func (p Prop[T]) parameter() OARefT[OAParameter] {
 		schema.Default = p.Definition.defaultValue.V
 	}
 
-	examples := make(map[string]OARefT[OAExample], len(p.Definition.examples))
-	for i, example := range p.Definition.examples {
-		name := example.Name
-		if name == "" {
-			name = fmt.Sprintf("example%d", i+1)
-		}
-
-		examples[name] = OARefT[OAExample]{Value: &OAExample{
-			Summary:       example.Summary,
-			Description:   example.Description,
-			Value:         example.Value,
-			ExternalValue: example.ExternalValue,
-		}}
-	}
+	examples := exampleRefs(p.Definition.examples)
 
 	parameter := OAParameter{
 		Name:            p.Name,
@@ -78,10 +71,6 @@ func (p Prop[T]) parameter() OARefT[OAParameter] {
 		Extensions:      p.Definition.extensions,
 	}
 
-	if len(parameter.Examples) == 0 {
-		parameter.Examples = nil
-	}
-
 	if len(parameter.Content) == 0 && !reflectx.IsEmptyValue(reflect.ValueOf(schema)) {
 		parameter.Schema = OARefT[OASchema]{Value: &schema}
 	}
@@ -89,9 +78,34 @@ func (p Prop[T]) parameter() OARefT[OAParameter] {
 	return OARefT[OAParameter]{Value: &parameter}
 }
 
-// Definition is a fluent OpenAPI definition for one request property.
-// Start it with PropDefinition.
-type Definition[T any] struct {
+// exampleRefs converts property examples to OpenAPI example objects.
+func exampleRefs[T any](examples []Example[T]) map[string]OARefT[OAExample] {
+	if len(examples) == 0 {
+		return nil
+	}
+
+	refs := make(map[string]OARefT[OAExample], len(examples))
+
+	for i, example := range examples {
+		name := example.Name
+		if name == "" {
+			name = fmt.Sprintf("example%d", i+1)
+		}
+
+		refs[name] = OARefT[OAExample]{Value: &OAExample{
+			Summary:       example.Summary,
+			Description:   example.Description,
+			Value:         example.Value,
+			ExternalValue: example.ExternalValue,
+		}}
+	}
+
+	return refs
+}
+
+// ReqDefinition is a fluent OpenAPI definition for one request property.
+// Start it with ReqPropDefinition.
+type ReqDefinition[T any] struct {
 	field           T
 	summary         string
 	description     string
@@ -108,69 +122,69 @@ type Definition[T any] struct {
 	extensions      map[string]any
 }
 
-// PropDefinition starts a property definition for field. The field value fixes
+// ReqPropDefinition starts a property definition for field. The field value fixes
 // the definition type, so examples and the default must have the same type.
-func PropDefinition[T any](field T) Definition[T] {
-	return Definition[T]{field: field}
+func ReqPropDefinition[T any](field T) ReqDefinition[T] {
+	return ReqDefinition[T]{field: field}
 }
 
 // Summary sets the property summary.
-func (d Definition[T]) Summary(value string) Definition[T] {
+func (d ReqDefinition[T]) Summary(value string) ReqDefinition[T] {
 	d.summary = value
 	return d
 }
 
 // Description sets the property description.
-func (d Definition[T]) Description(value string) Definition[T] {
+func (d ReqDefinition[T]) Description(value string) ReqDefinition[T] {
 	d.description = value
 	return d
 }
 
 // Required sets whether the property is required.
-func (d Definition[T]) Required(value bool) Definition[T] {
+func (d ReqDefinition[T]) Required(value bool) ReqDefinition[T] {
 	d.required = value
 	return d
 }
 
 // Deprecated sets whether the property is deprecated.
-func (d Definition[T]) Deprecated(value bool) Definition[T] {
+func (d ReqDefinition[T]) Deprecated(value bool) ReqDefinition[T] {
 	d.deprecated = value
 	d.schema.Deprecated = value
 	return d
 }
 
 // AllowEmptyValue sets whether the property allows an empty value.
-func (d Definition[T]) AllowEmptyValue(value bool) Definition[T] {
+func (d ReqDefinition[T]) AllowEmptyValue(value bool) ReqDefinition[T] {
 	d.allowEmptyValue = value
 	return d
 }
 
 // Style sets the serialization style of the property.
-func (d Definition[T]) Style(value OAParameterStyle) Definition[T] {
+func (d ReqDefinition[T]) Style(value OAParameterStyle) ReqDefinition[T] {
 	d.style = value
 	return d
 }
 
 // Explode sets whether arrays and objects generate separate parameters.
-func (d Definition[T]) Explode(value bool) Definition[T] {
+func (d ReqDefinition[T]) Explode(value bool) ReqDefinition[T] {
 	d.explode = null.BoolFrom(value)
 	return d
 }
 
 // AllowReserved sets whether reserved characters are allowed.
-func (d Definition[T]) AllowReserved(value bool) Definition[T] {
+func (d ReqDefinition[T]) AllowReserved(value bool) ReqDefinition[T] {
 	d.allowReserved = value
 	return d
 }
 
 // Schema sets the OpenAPI schema of the property.
-func (d Definition[T]) Schema(value OASchema) Definition[T] {
+func (d ReqDefinition[T]) Schema(value OASchema) ReqDefinition[T] {
 	d.schema = value
 	return d
 }
 
 // Enum sets the allowed values of the property.
-func (d Definition[T]) Enum(values ...T) Definition[T] {
+func (d ReqDefinition[T]) Enum(values ...T) ReqDefinition[T] {
 	d.schema.Enum = make([]any, len(values))
 
 	for i, value := range values {
@@ -181,157 +195,157 @@ func (d Definition[T]) Enum(values ...T) Definition[T] {
 }
 
 // Const sets the constant value of the property.
-func (d Definition[T]) Const(value T) Definition[T] {
+func (d ReqDefinition[T]) Const(value T) ReqDefinition[T] {
 	d.schema.Const = value
 	return d
 }
 
 // Type sets the schema type of the property.
-func (d Definition[T]) Type(values ...string) Definition[T] {
+func (d ReqDefinition[T]) Type(values ...string) ReqDefinition[T] {
 	d.schema.Type = OAStrings(values)
 	return d
 }
 
 // MultipleOf sets the multiple-of constraint.
-func (d Definition[T]) MultipleOf(value float64) Definition[T] {
+func (d ReqDefinition[T]) MultipleOf(value float64) ReqDefinition[T] {
 	d.schema.MultipleOf = null.FloatFrom(value)
 	return d
 }
 
 // Maximum sets the maximum value.
-func (d Definition[T]) Maximum(value float64) Definition[T] {
+func (d ReqDefinition[T]) Maximum(value float64) ReqDefinition[T] {
 	d.schema.Maximum = null.FloatFrom(value)
 	return d
 }
 
 // ExclusiveMaximum sets the exclusive maximum value.
-func (d Definition[T]) ExclusiveMaximum(value float64) Definition[T] {
+func (d ReqDefinition[T]) ExclusiveMaximum(value float64) ReqDefinition[T] {
 	d.schema.ExclusiveMaximum = null.FloatFrom(value)
 	return d
 }
 
 // Minimum sets the minimum value.
-func (d Definition[T]) Minimum(value float64) Definition[T] {
+func (d ReqDefinition[T]) Minimum(value float64) ReqDefinition[T] {
 	d.schema.Minimum = null.FloatFrom(value)
 	return d
 }
 
 // ExclusiveMinimum sets the exclusive minimum value.
-func (d Definition[T]) ExclusiveMinimum(value float64) Definition[T] {
+func (d ReqDefinition[T]) ExclusiveMinimum(value float64) ReqDefinition[T] {
 	d.schema.ExclusiveMinimum = null.FloatFrom(value)
 	return d
 }
 
 // MaxLength sets the maximum string length.
-func (d Definition[T]) MaxLength(value int) Definition[T] {
+func (d ReqDefinition[T]) MaxLength(value int) ReqDefinition[T] {
 	d.schema.MaxLength = null.IntFrom(int64(value))
 	return d
 }
 
 // MinLength sets the minimum string length.
-func (d Definition[T]) MinLength(value int) Definition[T] {
+func (d ReqDefinition[T]) MinLength(value int) ReqDefinition[T] {
 	d.schema.MinLength = null.IntFrom(int64(value))
 	return d
 }
 
 // Pattern sets the regular expression pattern.
-func (d Definition[T]) Pattern(value string) Definition[T] {
+func (d ReqDefinition[T]) Pattern(value string) ReqDefinition[T] {
 	d.schema.Pattern = value
 	return d
 }
 
 // MaxItems sets the maximum number of array items.
-func (d Definition[T]) MaxItems(value int) Definition[T] {
+func (d ReqDefinition[T]) MaxItems(value int) ReqDefinition[T] {
 	d.schema.MaxItems = null.IntFrom(int64(value))
 	return d
 }
 
 // MinItems sets the minimum number of array items.
-func (d Definition[T]) MinItems(value int) Definition[T] {
+func (d ReqDefinition[T]) MinItems(value int) ReqDefinition[T] {
 	d.schema.MinItems = null.IntFrom(int64(value))
 	return d
 }
 
 // UniqueItems sets whether array items must be unique.
-func (d Definition[T]) UniqueItems(value bool) Definition[T] {
+func (d ReqDefinition[T]) UniqueItems(value bool) ReqDefinition[T] {
 	d.schema.UniqueItems = value
 	return d
 }
 
 // MaxContains sets the maximum number of matching array items.
-func (d Definition[T]) MaxContains(value int) Definition[T] {
+func (d ReqDefinition[T]) MaxContains(value int) ReqDefinition[T] {
 	d.schema.MaxContains = null.IntFrom(int64(value))
 	return d
 }
 
 // MinContains sets the minimum number of matching array items.
-func (d Definition[T]) MinContains(value int) Definition[T] {
+func (d ReqDefinition[T]) MinContains(value int) ReqDefinition[T] {
 	d.schema.MinContains = null.IntFrom(int64(value))
 	return d
 }
 
 // MaxProperties sets the maximum number of object properties.
-func (d Definition[T]) MaxProperties(value int) Definition[T] {
+func (d ReqDefinition[T]) MaxProperties(value int) ReqDefinition[T] {
 	d.schema.MaxProperties = null.IntFrom(int64(value))
 	return d
 }
 
 // MinProperties sets the minimum number of object properties.
-func (d Definition[T]) MinProperties(value int) Definition[T] {
+func (d ReqDefinition[T]) MinProperties(value int) ReqDefinition[T] {
 	d.schema.MinProperties = null.IntFrom(int64(value))
 	return d
 }
 
 // Format sets the schema format.
-func (d Definition[T]) Format(value string) Definition[T] {
+func (d ReqDefinition[T]) Format(value string) ReqDefinition[T] {
 	d.schema.Format = value
 	return d
 }
 
 // Title sets the schema title.
-func (d Definition[T]) Title(value string) Definition[T] {
+func (d ReqDefinition[T]) Title(value string) ReqDefinition[T] {
 	d.schema.Title = value
 	return d
 }
 
 // ContentEncoding sets the content encoding.
-func (d Definition[T]) ContentEncoding(value string) Definition[T] {
+func (d ReqDefinition[T]) ContentEncoding(value string) ReqDefinition[T] {
 	d.schema.ContentEncoding = value
 	return d
 }
 
 // ContentMediaType sets the content media type.
-func (d Definition[T]) ContentMediaType(value string) Definition[T] {
+func (d ReqDefinition[T]) ContentMediaType(value string) ReqDefinition[T] {
 	d.schema.ContentMediaType = value
 	return d
 }
 
 // ReadOnly sets whether the property is read-only.
-func (d Definition[T]) ReadOnly(value bool) Definition[T] {
+func (d ReqDefinition[T]) ReadOnly(value bool) ReqDefinition[T] {
 	d.schema.ReadOnly = value
 	return d
 }
 
 // WriteOnly sets whether the property is write-only.
-func (d Definition[T]) WriteOnly(value bool) Definition[T] {
+func (d ReqDefinition[T]) WriteOnly(value bool) ReqDefinition[T] {
 	d.schema.WriteOnly = value
 	return d
 }
 
 // Default sets the default value of the property.
-func (d Definition[T]) Default(value T) Definition[T] {
+func (d ReqDefinition[T]) Default(value T) ReqDefinition[T] {
 	d.defaultValue = null.ValueFrom(value)
 	return d
 }
 
 // Example adds one named example to the property.
-func (d Definition[T]) Example(name string, value T) Definition[T] {
+func (d ReqDefinition[T]) Example(name string, value T) ReqDefinition[T] {
 	d.examples = append(d.examples, Example[T]{Name: name, Value: value})
 	return d
 }
 
 // Examples adds example values to the property.
-func (d Definition[T]) Examples(values ...T) Definition[T] {
+func (d ReqDefinition[T]) Examples(values ...T) ReqDefinition[T] {
 	for _, value := range values {
 		d.examples = append(d.examples, Example[T]{Value: value})
 	}
@@ -340,14 +354,316 @@ func (d Definition[T]) Examples(values ...T) Definition[T] {
 }
 
 // Content sets the property content.
-func (d Definition[T]) Content(value map[string]OAMediaType) Definition[T] {
+func (d ReqDefinition[T]) Content(value map[string]OAMediaType) ReqDefinition[T] {
 	d.content = value
 	return d
 }
 
 // Extensions sets vendor extensions on the property.
-func (d Definition[T]) Extensions(value map[string]any) Definition[T] {
+func (d ReqDefinition[T]) Extensions(value map[string]any) ReqDefinition[T] {
 	d.extensions = value
+	return d
+}
+
+// RespDefinition is a fluent OpenAPI definition for one response header.
+// Start it with RespPropDefinition.
+type RespDefinition[T any] struct {
+	headers         map[string]OARefT[OAHeader]
+	name            string
+	description     string
+	required        bool
+	deprecated      bool
+	allowEmptyValue bool
+	style           OAParameterStyle
+	explode         null.Bool
+	allowReserved   bool
+	schema          OASchema
+	defaultValue    null.Value[T]
+	examples        []Example[T]
+	content         map[string]OAMediaType
+	extensions      map[string]any
+}
+
+// RespPropDefinition starts a response header definition. The value fixes the
+// definition type, so examples and the default must have the same type.
+func RespPropDefinition[T any](_ T) RespDefinition[T] {
+	return RespDefinition[T]{}
+}
+
+// update writes the definition to its registered header.
+func (d RespDefinition[T]) update() {
+	if d.headers == nil {
+		return
+	}
+
+	d.headers[d.name] = headerRef(d)
+}
+
+// Description sets the header description.
+func (d RespDefinition[T]) Description(value string) RespDefinition[T] {
+	d.description = value
+	d.update()
+	return d
+}
+
+// Required sets whether the header is required.
+func (d RespDefinition[T]) Required(value bool) RespDefinition[T] {
+	d.required = value
+	d.update()
+	return d
+}
+
+// Deprecated sets whether the header is deprecated.
+func (d RespDefinition[T]) Deprecated(value bool) RespDefinition[T] {
+	d.deprecated = value
+	d.schema.Deprecated = value
+	d.update()
+	return d
+}
+
+// AllowEmptyValue sets whether the header allows an empty value.
+func (d RespDefinition[T]) AllowEmptyValue(value bool) RespDefinition[T] {
+	d.allowEmptyValue = value
+	d.update()
+	return d
+}
+
+// Style sets the serialization style of the header.
+func (d RespDefinition[T]) Style(value OAParameterStyle) RespDefinition[T] {
+	d.style = value
+	d.update()
+	return d
+}
+
+// Explode sets whether arrays and objects generate separate values.
+func (d RespDefinition[T]) Explode(value bool) RespDefinition[T] {
+	d.explode = null.BoolFrom(value)
+	d.update()
+	return d
+}
+
+// AllowReserved sets whether reserved characters are allowed.
+func (d RespDefinition[T]) AllowReserved(value bool) RespDefinition[T] {
+	d.allowReserved = value
+	d.update()
+	return d
+}
+
+// Schema sets the OpenAPI schema of the header.
+func (d RespDefinition[T]) Schema(value OASchema) RespDefinition[T] {
+	d.schema = value
+	d.update()
+	return d
+}
+
+// Enum sets the allowed values of the header.
+func (d RespDefinition[T]) Enum(values ...T) RespDefinition[T] {
+	d.schema.Enum = make([]any, len(values))
+
+	for i, value := range values {
+		d.schema.Enum[i] = value
+	}
+
+	d.update()
+	return d
+}
+
+// Const sets the constant value of the header.
+func (d RespDefinition[T]) Const(value T) RespDefinition[T] {
+	d.schema.Const = value
+	d.update()
+	return d
+}
+
+// Type sets the schema type of the header.
+func (d RespDefinition[T]) Type(values ...string) RespDefinition[T] {
+	d.schema.Type = OAStrings(values)
+	d.update()
+	return d
+}
+
+// MultipleOf sets the multiple-of constraint.
+func (d RespDefinition[T]) MultipleOf(value float64) RespDefinition[T] {
+	d.schema.MultipleOf = null.FloatFrom(value)
+	d.update()
+	return d
+}
+
+// Maximum sets the maximum value.
+func (d RespDefinition[T]) Maximum(value float64) RespDefinition[T] {
+	d.schema.Maximum = null.FloatFrom(value)
+	d.update()
+	return d
+}
+
+// ExclusiveMaximum sets the exclusive maximum value.
+func (d RespDefinition[T]) ExclusiveMaximum(value float64) RespDefinition[T] {
+	d.schema.ExclusiveMaximum = null.FloatFrom(value)
+	d.update()
+	return d
+}
+
+// Minimum sets the minimum value.
+func (d RespDefinition[T]) Minimum(value float64) RespDefinition[T] {
+	d.schema.Minimum = null.FloatFrom(value)
+	d.update()
+	return d
+}
+
+// ExclusiveMinimum sets the exclusive minimum value.
+func (d RespDefinition[T]) ExclusiveMinimum(value float64) RespDefinition[T] {
+	d.schema.ExclusiveMinimum = null.FloatFrom(value)
+	d.update()
+	return d
+}
+
+// MaxLength sets the maximum string length.
+func (d RespDefinition[T]) MaxLength(value int) RespDefinition[T] {
+	d.schema.MaxLength = null.IntFrom(int64(value))
+	d.update()
+	return d
+}
+
+// MinLength sets the minimum string length.
+func (d RespDefinition[T]) MinLength(value int) RespDefinition[T] {
+	d.schema.MinLength = null.IntFrom(int64(value))
+	d.update()
+	return d
+}
+
+// Pattern sets the regular expression pattern.
+func (d RespDefinition[T]) Pattern(value string) RespDefinition[T] {
+	d.schema.Pattern = value
+	d.update()
+	return d
+}
+
+// MaxItems sets the maximum number of array items.
+func (d RespDefinition[T]) MaxItems(value int) RespDefinition[T] {
+	d.schema.MaxItems = null.IntFrom(int64(value))
+	d.update()
+	return d
+}
+
+// MinItems sets the minimum number of array items.
+func (d RespDefinition[T]) MinItems(value int) RespDefinition[T] {
+	d.schema.MinItems = null.IntFrom(int64(value))
+	d.update()
+	return d
+}
+
+// UniqueItems sets whether array items must be unique.
+func (d RespDefinition[T]) UniqueItems(value bool) RespDefinition[T] {
+	d.schema.UniqueItems = value
+	d.update()
+	return d
+}
+
+// MaxContains sets the maximum number of matching array items.
+func (d RespDefinition[T]) MaxContains(value int) RespDefinition[T] {
+	d.schema.MaxContains = null.IntFrom(int64(value))
+	d.update()
+	return d
+}
+
+// MinContains sets the minimum number of matching array items.
+func (d RespDefinition[T]) MinContains(value int) RespDefinition[T] {
+	d.schema.MinContains = null.IntFrom(int64(value))
+	d.update()
+	return d
+}
+
+// MaxProperties sets the maximum number of object properties.
+func (d RespDefinition[T]) MaxProperties(value int) RespDefinition[T] {
+	d.schema.MaxProperties = null.IntFrom(int64(value))
+	d.update()
+	return d
+}
+
+// MinProperties sets the minimum number of object properties.
+func (d RespDefinition[T]) MinProperties(value int) RespDefinition[T] {
+	d.schema.MinProperties = null.IntFrom(int64(value))
+	d.update()
+	return d
+}
+
+// Format sets the schema format.
+func (d RespDefinition[T]) Format(value string) RespDefinition[T] {
+	d.schema.Format = value
+	d.update()
+	return d
+}
+
+// Title sets the schema title.
+func (d RespDefinition[T]) Title(value string) RespDefinition[T] {
+	d.schema.Title = value
+	d.update()
+	return d
+}
+
+// ContentEncoding sets the content encoding.
+func (d RespDefinition[T]) ContentEncoding(value string) RespDefinition[T] {
+	d.schema.ContentEncoding = value
+	d.update()
+	return d
+}
+
+// ContentMediaType sets the content media type.
+func (d RespDefinition[T]) ContentMediaType(value string) RespDefinition[T] {
+	d.schema.ContentMediaType = value
+	d.update()
+	return d
+}
+
+// ReadOnly sets whether the header is read-only.
+func (d RespDefinition[T]) ReadOnly(value bool) RespDefinition[T] {
+	d.schema.ReadOnly = value
+	d.update()
+	return d
+}
+
+// WriteOnly sets whether the header is write-only.
+func (d RespDefinition[T]) WriteOnly(value bool) RespDefinition[T] {
+	d.schema.WriteOnly = value
+	d.update()
+	return d
+}
+
+// Default sets the default value of the header.
+func (d RespDefinition[T]) Default(value T) RespDefinition[T] {
+	d.defaultValue = null.ValueFrom(value)
+	d.update()
+	return d
+}
+
+// Example adds one named example to the header.
+func (d RespDefinition[T]) Example(name string, value T) RespDefinition[T] {
+	d.examples = append(d.examples, Example[T]{Name: name, Value: value})
+	d.update()
+	return d
+}
+
+// Examples adds example values to the header.
+func (d RespDefinition[T]) Examples(values ...T) RespDefinition[T] {
+	for _, value := range values {
+		d.examples = append(d.examples, Example[T]{Value: value})
+	}
+
+	d.update()
+	return d
+}
+
+// Content sets the header content.
+func (d RespDefinition[T]) Content(value map[string]OAMediaType) RespDefinition[T] {
+	d.content = value
+	d.update()
+	return d
+}
+
+// Extensions sets vendor extensions on the header.
+func (d RespDefinition[T]) Extensions(value map[string]any) RespDefinition[T] {
+	d.extensions = value
+	d.update()
 	return d
 }
 
@@ -373,7 +689,7 @@ type ReqSchema struct {
 
 // NewReqSchema builds the request schema for definer. A nil pointer is replaced
 // with a zero value; field values are only used to fix the definition types.
-func NewReqSchema(definer ComponentDefiner) ReqSchema {
+func NewReqSchema(definer RequestDefiner) ReqSchema {
 	typ := reflectx.Indirect(reflect.TypeOf(definer))
 	schema := ReqSchema{
 		typ:   typ,
@@ -385,7 +701,7 @@ func NewReqSchema(definer ComponentDefiner) ReqSchema {
 	}
 
 	if value := reflect.ValueOf(definer); value.Kind() == reflect.Pointer && value.IsNil() {
-		resolved, ok := reflect.New(typ).Interface().(ComponentDefiner)
+		resolved, ok := reflect.New(typ).Interface().(RequestDefiner)
 		if !ok {
 			return schema
 		}
@@ -455,7 +771,7 @@ func (r ReqSchema) ResolveField(field any) (FieldBinding, bool) {
 }
 
 // Define adds a property definition for field.
-func (r ReqSchema) Define[T any](def Definition[T]) {
+func (r ReqSchema) Define[T any](def ReqDefinition[T]) {
 	binding, ok := r.ResolveField(def.field)
 	if ok {
 		r.props[propKey{Name: binding.Name, In: binding.In}] = Prop[T]{
@@ -474,4 +790,119 @@ func (r ReqSchema) ToParameters() map[string]OARefT[OAParameter] {
 	}
 
 	return parameters
+}
+
+// RespSchema collects the response header and content definitions for one
+// response type. Build it with NewRespSchema.
+type RespSchema struct {
+	state *respSchemaState
+}
+
+type respSchemaState struct {
+	description string
+	headers     map[string]OARefT[OAHeader]
+	content     map[string]OAMediaType
+}
+
+// NewRespSchema builds the response schema for definer. A nil pointer is
+// replaced with a zero value.
+func NewRespSchema(definer ResponseDefiner) RespSchema {
+	schema := RespSchema{state: &respSchemaState{
+		headers: make(map[string]OARefT[OAHeader]),
+		content: make(map[string]OAMediaType),
+	}}
+
+	typ := reflectx.Indirect(reflect.TypeOf(definer))
+	value := reflect.ValueOf(definer)
+
+	if value.Kind() == reflect.Pointer && value.IsNil() {
+		resolved, ok := reflect.New(typ).Interface().(ResponseDefiner)
+		if !ok {
+			return schema
+		}
+
+		definer = resolved
+	}
+
+	if definer == nil {
+		return schema
+	}
+
+	definer.DefineRespSchema(schema)
+
+	return schema
+}
+
+// Description sets the response description.
+func (r RespSchema) Description(value string) {
+	r.state.description = value
+}
+
+// Headers registers a response header and returns its definition. Later calls
+// on the returned definition update the registered header.
+func (r RespSchema) Headers[T any](name string, def RespDefinition[T]) RespDefinition[T] {
+	if name == "" {
+		return def
+	}
+
+	def.headers = r.state.headers
+	def.name = name
+	def.update()
+
+	return def
+}
+
+// Content sets the response body for mediaType.
+func (r RespSchema) Content(mediaType string, content OAMediaType) {
+	if mediaType == "" {
+		return
+	}
+
+	r.state.content[mediaType] = content
+}
+
+// ToHeaders returns the response headers as reusable component headers.
+func (r RespSchema) ToHeaders() map[string]OARefT[OAHeader] {
+	if len(r.state.headers) == 0 {
+		return nil
+	}
+
+	return r.state.headers
+}
+
+// ToResponse builds the OpenAPI response from the defined description, headers,
+// and content.
+func (r RespSchema) ToResponse() OARefT[OAResponse] {
+	return OARefT[OAResponse]{Value: &OAResponse{
+		Description: r.state.description,
+		Headers:     r.state.headers,
+		Content:     r.state.content,
+	}}
+}
+
+// headerRef builds one reusable OpenAPI header from a property definition.
+func headerRef[T any](def RespDefinition[T]) OARefT[OAHeader] {
+	schema := def.schema
+	if def.defaultValue.Valid {
+		schema.Default = def.defaultValue.V
+	}
+
+	header := OAHeader{
+		Description:     def.description,
+		Required:        def.required,
+		Deprecated:      def.deprecated,
+		AllowEmptyValue: def.allowEmptyValue,
+		Style:           def.style,
+		Explode:         def.explode,
+		AllowReserved:   def.allowReserved,
+		Examples:        exampleRefs(def.examples),
+		Content:         def.content,
+		Extensions:      def.extensions,
+	}
+
+	if len(header.Content) == 0 && !reflectx.IsEmptyValue(reflect.ValueOf(schema)) {
+		header.Schema = OARefT[OASchema]{Value: &schema}
+	}
+
+	return OARefT[OAHeader]{Value: &header}
 }

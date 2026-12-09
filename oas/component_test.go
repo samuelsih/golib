@@ -91,8 +91,8 @@ func TestDefineSameNameDifferentLocation(t *testing.T) {
 		props: make(map[propKey]prop),
 	}
 
-	schema.Define(PropDefinition(sameNameRequest{}.Header))
-	schema.Define(PropDefinition(sameNameRequest{}.Query))
+	schema.Define(ReqPropDefinition(sameNameRequest{}.Header))
+	schema.Define(ReqPropDefinition(sameNameRequest{}.Query))
 
 	assert.Equal(t, len(schema.props), 2)
 
@@ -123,7 +123,7 @@ func TestDefineSkipsUsedField(t *testing.T) {
 		props: make(map[propKey]prop),
 	}
 
-	schema.Define(PropDefinition(duplicateQueryRequest{}.First))
+	schema.Define(ReqPropDefinition(duplicateQueryRequest{}.First))
 
 	binding, ok := schema.ResolveField("")
 	assert.True(t, ok)
@@ -136,7 +136,7 @@ func TestToParametersPathRequired(t *testing.T) {
 		props: make(map[propKey]prop),
 	}
 
-	schema.Define(PropDefinition(0))
+	schema.Define(ReqPropDefinition(0))
 
 	parameter := schema.ToParameters()["path.id"].Value
 	assert.NotNil(t, parameter)
@@ -152,7 +152,7 @@ type definerRequest struct {
 }
 
 func (r definerRequest) DefineReqSchema(s ReqSchema) {
-	s.Define(PropDefinition(r.Name))
+	s.Define(ReqPropDefinition(r.Name))
 }
 
 func TestRouterAddsComponentParameters(t *testing.T) {
@@ -174,4 +174,100 @@ func TestRouterAddsComponentParameters(t *testing.T) {
 
 	assert.Equal(t, parameter.Name, "name")
 	assert.Equal(t, parameter.In, OAParameterInQuery)
+}
+
+type definerResponse struct {
+	RequestID string
+	Limit     int
+}
+
+func (r definerResponse) DefineRespSchema(s RespSchema) {
+	s.Description("created")
+
+	s.Headers("x-request-id", RespPropDefinition(r.RequestID)).
+		Description("request identifier").
+		Required(true)
+
+	s.Headers("x-ratelimit-limit", RespPropDefinition(r.Limit)).
+		Default(100).
+		Example("default", 100)
+
+	s.Content("application/json", OAMediaType{
+		Schema: OARefT[OASchema]{Value: &OASchema{Type: OAStrings{"object"}}},
+	})
+}
+
+func TestNewRespSchema(t *testing.T) {
+	schema := NewRespSchema(definerResponse{RequestID: "abc"})
+
+	headers := schema.ToHeaders()
+	assert.Equal(t, len(headers), 2)
+
+	requestID := headers["x-request-id"].Value
+	assert.NotNil(t, requestID)
+	if requestID == nil {
+		return
+	}
+
+	assert.Equal(t, requestID.Description, "request identifier")
+	assert.True(t, requestID.Required)
+
+	limit := headers["x-ratelimit-limit"].Value
+	assert.NotNil(t, limit)
+	if limit == nil {
+		return
+	}
+
+	assert.NotNil(t, limit.Schema.Value)
+	if limit.Schema.Value == nil {
+		return
+	}
+
+	assert.Equal(t, limit.Schema.Value.Default, 100)
+	assert.Equal(t, len(limit.Examples), 1)
+
+	response := schema.ToResponse().Value
+	assert.NotNil(t, response)
+	if response == nil {
+		return
+	}
+
+	assert.Equal(t, response.Description, "created")
+	assert.Equal(t, len(response.Headers), 2)
+	assert.NotNil(t, response.Content["application/json"].Schema.Value)
+}
+
+func TestNewRespSchemaNilPointer(t *testing.T) {
+	var definer *definerResponse
+
+	schema := NewRespSchema(definer)
+	assert.NotNil(t, schema.ToResponse().Value)
+	assert.NotNil(t, schema.ToHeaders()["x-request-id"].Value)
+}
+
+func TestNewRespSchemaNil(t *testing.T) {
+	schema := NewRespSchema(nil)
+	assert.NotNil(t, schema.ToResponse().Value)
+	assert.Equal(t, len(schema.ToHeaders()), 0)
+}
+
+type emptyResponse struct{}
+
+func (emptyResponse) DefineRespSchema(RespSchema) {}
+
+func TestRespSchemaHeadersChain(t *testing.T) {
+	schema := NewRespSchema(emptyResponse{})
+
+	schema.Headers("x-request-id", RespPropDefinition("")).
+		Description("request identifier").
+		Required(true)
+
+	header := schema.ToHeaders()["x-request-id"].Value
+	assert.NotNil(t, header)
+	if header == nil {
+		return
+	}
+
+	assert.Equal(t, header.Description, "request identifier")
+	assert.True(t, header.Required)
 }
