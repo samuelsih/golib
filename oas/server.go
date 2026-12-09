@@ -7,12 +7,14 @@ import (
 	"maps"
 	"net/http"
 	urlpath "path"
+	"reflect"
 	"strings"
 
 	"github.com/guregu/null/v6"
 	"github.com/samuelsih/golib/httpx"
 	"github.com/samuelsih/golib/httpx/pbd"
 	"github.com/samuelsih/golib/oas/scalar"
+	"github.com/samuelsih/golib/reflectx"
 )
 
 // Router registers handlers on an httpx router.
@@ -190,17 +192,21 @@ func (r *Router) Query[I any, O Responder](path string, fn func(Ctx[I]) (O, erro
 }
 
 func (r *Router) bindHandler[I any, O Responder](fn func(Ctx[I]) (O, error)) httpx.HandlerFunc {
-	_, canTransformRequest := any((*I)(nil)).(Transformer)
+	_, canTransformRequest := any((*I)(nil)).(RequestTransformer)
 
 	if componentDefiner, ok := any((*I)(nil)).(RequestDefiner); ok {
 		r.addRequestComponents(componentDefiner)
+	}
+
+	if componentDefiner, ok := responseDefinerFor[O](); ok {
+		r.addResponseComponents(componentDefiner)
 	}
 
 	return func(w http.ResponseWriter, req *http.Request) error {
 		var data I
 
 		if canTransformRequest {
-			if err := any(&data).(Transformer).Transform(req); err != nil {
+			if err := any(&data).(RequestTransformer).Transform(req); err != nil {
 				return err
 			}
 		}
@@ -210,8 +216,77 @@ func (r *Router) bindHandler[I any, O Responder](fn func(Ctx[I]) (O, error)) htt
 			return err
 		}
 
+		if err := transformResponse(&out, w); err != nil {
+			return err
+		}
+
 		return out.WriteResponse(w, req)
 	}
+}
+
+func transformResponse[O any](out *O, w http.ResponseWriter) error {
+	if transformer, ok := any(out).(ResponseTransformer); ok {
+		return transformer.Transform(w)
+	}
+
+	if transformer, ok := any(*out).(ResponseTransformer); ok {
+		return transformer.Transform(w)
+	}
+
+	return nil
+}
+
+func responseDefinerFor[O any]() (ResponseDefiner, bool) {
+	if definer, ok := any((*O)(nil)).(ResponseDefiner); ok {
+		return definer, true
+	}
+
+	var value O
+
+	definer, ok := any(value).(ResponseDefiner)
+
+	return definer, ok
+}
+
+func (r *Router) addResponseComponents(definer ResponseDefiner) {
+	schema := NewRespSchema(definer)
+	headers := schema.ToHeaders()
+	name := responseComponentName(definer)
+
+	if len(headers) == 0 && name == "" {
+		return
+	}
+
+	if !r.oapi.Components.Valid {
+		r.oapi.Components = null.ValueFrom(OAComponents{})
+	}
+
+	if len(headers) > 0 {
+		if r.oapi.Components.V.Headers == nil {
+			r.oapi.Components.V.Headers = make(map[string]OARefT[OAHeader], len(headers))
+		}
+
+		maps.Copy(r.oapi.Components.V.Headers, headers)
+	}
+
+	if name == "" {
+		return
+	}
+
+	if r.oapi.Components.V.Responses == nil {
+		r.oapi.Components.V.Responses = make(map[string]OARefT[OAResponse])
+	}
+
+	r.oapi.Components.V.Responses[name] = schema.ToResponse()
+}
+
+func responseComponentName(definer ResponseDefiner) string {
+	typ := reflectx.Indirect(reflect.TypeOf(definer))
+	if typ == nil {
+		return ""
+	}
+
+	return typ.Name()
 }
 
 func (r *Router) addRequestComponents(definer RequestDefiner) {

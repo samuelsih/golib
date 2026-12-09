@@ -7,7 +7,7 @@ import (
 	"github.com/samuelsih/golib/reflectx"
 )
 
-// TagType is the struct tag key that binds a request field.
+// TagType is the struct tag key that binds a request or response field.
 type TagType string
 
 const (
@@ -32,8 +32,8 @@ func (t TagType) IsKnown() bool {
 	}
 }
 
-// Reader returns the oas helper that reads the parameter.
-func (t TagType) Reader() (string, bool) {
+// RequestReader returns the oas helper that reads a request parameter.
+func (t TagType) RequestReader() (string, bool) {
 	switch t {
 	case TagTypeHeader:
 		return "httpx.GetReqHeader", true

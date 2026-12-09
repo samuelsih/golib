@@ -8,24 +8,27 @@ import "fmt"
 //
 //	//go:generate oasparser
 //	type BindRequest struct { ... }
-func ForAnnotatedStruct(path string, line int) (RequestStruct, error) {
+//
+// A struct that embeds a response type from response.go is parsed as a response
+// and generates a response Transform method.
+func ForAnnotatedStruct(path string, line int) (Struct, error) {
 	if path == "" {
 		path = "."
 	}
 
 	if line <= 0 {
-		return RequestStruct{}, fmt.Errorf("oas/parser: directive line must be positive")
+		return Struct{}, fmt.Errorf("oas/parser: directive line must be positive")
 	}
 
 	src, err := LoadSource(path)
 	if err != nil {
-		return RequestStruct{}, err
+		return Struct{}, err
 	}
 
 	file, spec, err := src.FindStructAtLine(line)
 	if err != nil {
-		return RequestStruct{}, err
+		return Struct{}, err
 	}
 
-	return NewRequestStruct(src, file, spec), nil
+	return NewStruct(src, file, spec), nil
 }

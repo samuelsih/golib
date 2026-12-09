@@ -21,7 +21,7 @@ const (
 
 // WriteGeneratedFunction writes the generated Transform method beneath the
 // struct declaration. An existing generated Transform method is replaced.
-func (s RequestStruct) WriteGeneratedFunction(funcs []RequestFunc) error {
+func (s Struct) WriteGeneratedFunction(funcs []Func) error {
 	src, err := os.ReadFile(s.path)
 	if err != nil {
 		return fmt.Errorf("oas/parser: read %q: %w", s.path, err)

@@ -26,8 +26,8 @@ func TestNewRequestFunc(t *testing.T) {
 	}
 }
 
-func TestCommentFunc(t *testing.T) {
-	function := CommentFunc("unsupported type %s", "time.Time")
+func TestRequestCommentFunc(t *testing.T) {
+	function := RequestCommentFunc("unsupported type %s", "time.Time")
 	assert.Equal(t, function.String(), "// unsupported type time.Time")
 }
 

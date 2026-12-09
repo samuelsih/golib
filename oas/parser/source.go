@@ -15,7 +15,7 @@ import (
 	"github.com/samuelsih/golib/slicex"
 )
 
-// Source is a parsed Go package used for request struct discovery.
+// Source is a parsed Go package used for annotated struct discovery.
 type Source struct {
 	fset    *token.FileSet
 	files   []*ast.File

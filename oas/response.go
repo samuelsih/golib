@@ -19,6 +19,12 @@ type Responder interface {
 	WriteResponse(w http.ResponseWriter, r *http.Request) error
 }
 
+// ResponseTransformer writes response fields, such as headers and cookies,
+// before the response body is written.
+type ResponseTransformer interface {
+	Transform(w http.ResponseWriter) error
+}
+
 // NoopResp writes no body.
 type NoopResp struct{}
 

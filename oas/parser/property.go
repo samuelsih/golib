@@ -9,7 +9,7 @@ import (
 	"github.com/samuelsih/golib/stringx"
 )
 
-// Property is one field of a request struct that has a binding tag.
+// Property is one relevant field of an annotated request or response struct.
 type Property struct {
 	FieldName string
 	ParamName string
@@ -74,7 +74,7 @@ func (p Property) RequestFuncParse() RequestFunc {
 			"}",
 		)
 	default:
-		return CommentFunc("oas: unsupported parse tag %q for %s", p.tag.Value, p.FieldName)
+		return RequestCommentFunc("oas: unsupported parse tag %q for %s", p.tag.Value, p.FieldName)
 	}
 }
 
@@ -88,50 +88,51 @@ func (p Property) RequestFuncFor(tag TagType) RequestFunc {
 		if p.value.kind == KindTime {
 			format, ok := p.tag.TimeLayout()
 			if !ok {
-				return CommentFunc("oas: %s requires timeFormat or timeFormatRaw", p.FieldName)
+				return RequestCommentFunc("oas: %s requires timeFormat or timeFormatRaw", p.FieldName)
 			}
 
-			return p.Bind(p.value, fmt.Sprintf("httpx.PathValueTime(req, %q, %s)", p.ParamName, format))
+			return p.RequestBind(p.value, fmt.Sprintf("httpx.PathValueTime(req, %q, %s)", p.ParamName, format))
 		}
 
 		switch p.value.kind {
-		case KindUint, KindFloat32, KindFloat64, KindUint32, KindUint64:
-			return p.Bind(p.value, fmt.Sprintf("httpx.PathValue%s(req, %q)", p.value.Suffix(), p.ParamName))
+		case KindInt8, KindInt16, KindUint, KindUint8, KindFloat32, KindFloat64, KindUint32, KindUint64:
+			return p.RequestBind(p.value, fmt.Sprintf("httpx.PathValue%s(req, %q)", p.value.RequestSuffix(), p.ParamName))
 		}
 
-		return p.Bind(p.value, fmt.Sprintf("req.PathValue(%q)", p.ParamName))
+		return p.RequestBind(p.value, fmt.Sprintf("req.PathValue(%q)", p.ParamName))
 	}
 
-	base, ok := tag.Reader()
+	base, ok := tag.RequestReader()
 	if !ok {
-		return CommentFunc("oas: unsupported tag %q for %s", tag, p.FieldName)
+		return RequestCommentFunc("oas: unsupported tag %q for %s", tag, p.FieldName)
 	}
 
 	if p.value.kind == KindOther {
-		return CommentFunc("oas: unsupported type %s for %s", p.TypeName(), p.FieldName)
+		return RequestCommentFunc("oas: unsupported type %s for %s", p.TypeName(), p.FieldName)
 	}
 
 	if p.value.kind == KindTime {
 		format, ok := p.tag.TimeLayout()
 		if !ok {
-			return CommentFunc("oas: %s requires timeFormat or timeFormatRaw", p.FieldName)
+			return RequestCommentFunc("oas: %s requires timeFormat or timeFormatRaw", p.FieldName)
 		}
 
-		return p.Bind(p.value, fmt.Sprintf("%sTime(req, %q, %s)", base, p.ParamName, format))
+		return p.RequestBind(p.value, fmt.Sprintf("%sTime(req, %q, %s)", base, p.ParamName, format))
 	}
 
-	call := fmt.Sprintf("%s%s(req, %q)", base, p.value.Suffix(), p.ParamName)
+	call := fmt.Sprintf("%s%s(req, %q)", base, p.value.RequestSuffix(), p.ParamName)
 
-	return p.Bind(p.value, call)
+	return p.RequestBind(p.value, call)
 }
 
-// Bind assigns the value of expr to the property and handles parse errors.
-func (p Property) Bind(value ValueType, expr string) RequestFunc {
-	if !value.HasError() {
-		return p.Assign(value, expr)
+// RequestBind assigns the value of expr to the property and handles parse
+// errors while binding a request.
+func (p Property) RequestBind(value ValueType, expr string) RequestFunc {
+	if !value.RequestHasError() {
+		return p.RequestAssign(value, expr)
 	}
 
-	temp := p.TempName()
+	temp := p.RequestTempName()
 	lines := []string{
 		fmt.Sprintf("%s, err := %s", temp, expr),
 		"if err != nil {",
@@ -143,34 +144,35 @@ func (p Property) Bind(value ValueType, expr string) RequestFunc {
 	case value.pointer && value.named:
 		converted := temp + "Value"
 		lines = append(lines,
-			fmt.Sprintf("%s := %s", converted, value.Convert(temp)),
+			fmt.Sprintf("%s := %s", converted, value.RequestConvert(temp)),
 			fmt.Sprintf("r.%s = &%s", p.FieldName, converted),
 		)
 	case value.pointer:
 		lines = append(lines, fmt.Sprintf("r.%s = &%s", p.FieldName, temp))
 	default:
-		lines = append(lines, fmt.Sprintf("r.%s = %s", p.FieldName, value.Convert(temp)))
+		lines = append(lines, fmt.Sprintf("r.%s = %s", p.FieldName, value.RequestConvert(temp)))
 	}
 
 	return NewRequestFunc(lines...)
 }
 
-// Assign assigns expr to the property.
-func (p Property) Assign(value ValueType, expr string) RequestFunc {
+// RequestAssign assigns expr to the property while binding a request.
+func (p Property) RequestAssign(value ValueType, expr string) RequestFunc {
 	if value.pointer {
-		temp := p.TempName()
+		temp := p.RequestTempName()
 
 		return NewRequestFunc(
-			fmt.Sprintf("%s := %s", temp, value.Convert(expr)),
+			fmt.Sprintf("%s := %s", temp, value.RequestConvert(expr)),
 			fmt.Sprintf("r.%s = &%s", p.FieldName, temp),
 		)
 	}
 
-	return NewRequestFunc(fmt.Sprintf("r.%s = %s", p.FieldName, value.Convert(expr)))
+	return NewRequestFunc(fmt.Sprintf("r.%s = %s", p.FieldName, value.RequestConvert(expr)))
 }
 
-// TempName returns the local variable name used while binding.
-func (p Property) TempName() string {
+// RequestTempName returns the local variable name used while binding a
+// request.
+func (p Property) RequestTempName() string {
 	name := stringx.CamelCase(p.FieldName)
 	if name == "err" || name == "req" || name == "r" {
 		return name + "Value"
@@ -196,9 +198,12 @@ const (
 	KindString
 	KindBool
 	KindInt
+	KindInt8
+	KindInt16
 	KindInt32
 	KindInt64
 	KindUint
+	KindUint8
 	KindUint32
 	KindUint64
 	KindFloat32
@@ -215,19 +220,25 @@ type ValueType struct {
 	name    string
 }
 
-// Suffix returns the oas helper suffix for the value kind.
-func (v ValueType) Suffix() string {
+// RequestSuffix returns the oas request helper suffix for the value kind.
+func (v ValueType) RequestSuffix() string {
 	switch v.kind {
 	case KindBool:
 		return "Bool"
 	case KindInt:
 		return "Int"
+	case KindInt8:
+		return "Int8"
+	case KindInt16:
+		return "Int16"
 	case KindInt32:
 		return "Int32"
 	case KindInt64:
 		return "Int64"
 	case KindUint:
 		return "Uint"
+	case KindUint8:
+		return "Uint8"
 	case KindUint32:
 		return "Uint32"
 	case KindUint64:
@@ -245,13 +256,15 @@ func (v ValueType) Suffix() string {
 	}
 }
 
-// HasError reports whether reading the value can fail.
-func (v ValueType) HasError() bool {
+// RequestHasError reports whether reading the value can fail while binding a
+// request.
+func (v ValueType) RequestHasError() bool {
 	return v.kind != KindString && v.kind != KindOther
 }
 
-// Convert wraps expr in the named type of the value, when needed.
-func (v ValueType) Convert(expr string) string {
+// RequestConvert wraps expr in the named type of the value, when needed while
+// binding a request.
+func (v ValueType) RequestConvert(expr string) string {
 	if v.named && v.name != "" {
 		return v.name + "(" + expr + ")"
 	}
@@ -314,12 +327,18 @@ func KindFromBasic(kind types.BasicKind) ValueKind {
 		return KindBool
 	case types.Int:
 		return KindInt
+	case types.Int8:
+		return KindInt8
+	case types.Int16:
+		return KindInt16
 	case types.Int32:
 		return KindInt32
 	case types.Int64:
 		return KindInt64
 	case types.Uint:
 		return KindUint
+	case types.Uint8:
+		return KindUint8
 	case types.Uint32:
 		return KindUint32
 	case types.Uint64:
@@ -356,12 +375,18 @@ func KindFromExpr(expr ast.Expr) ValueKind {
 			return KindBool
 		case "int":
 			return KindInt
+		case "int8":
+			return KindInt8
+		case "int16":
+			return KindInt16
 		case "int32":
 			return KindInt32
 		case "int64":
 			return KindInt64
 		case "uint":
 			return KindUint
+		case "uint8":
+			return KindUint8
 		case "uint32":
 			return KindUint32
 		case "uint64":

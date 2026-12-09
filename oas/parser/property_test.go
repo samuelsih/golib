@@ -31,6 +31,21 @@ func TestPropertyRequestFuncs(t *testing.T) {
 			want:     "page, err := httpx.QueryParamInt(req, \"page\")\nif err != nil {\n\treturn err\n}\nr.Page = page",
 		},
 		{
+			name:     "header int8",
+			property: NewProperty("Count", types.Typ[types.Int8], ValueType{kind: KindInt8}, FieldTag{Type: TagTypeHeader, Value: "count"}),
+			want:     "count, err := httpx.GetReqHeaderInt8(req, \"count\")\nif err != nil {\n\treturn err\n}\nr.Count = count",
+		},
+		{
+			name:     "header int16",
+			property: NewProperty("Count", types.Typ[types.Int16], ValueType{kind: KindInt16}, FieldTag{Type: TagTypeHeader, Value: "count"}),
+			want:     "count, err := httpx.GetReqHeaderInt16(req, \"count\")\nif err != nil {\n\treturn err\n}\nr.Count = count",
+		},
+		{
+			name:     "cookie uint8",
+			property: NewProperty("Size", types.Typ[types.Uint8], ValueType{kind: KindUint8}, FieldTag{Type: TagTypeCookie, Value: "size"}),
+			want:     "size, err := httpx.CookieUint8(req, \"size\")\nif err != nil {\n\treturn err\n}\nr.Size = size",
+		},
+		{
 			name:     "header int32",
 			property: NewProperty("Count", types.Typ[types.Int32], ValueType{kind: KindInt32}, FieldTag{Type: TagTypeHeader, Value: "count"}),
 			want:     "count, err := httpx.GetReqHeaderInt32(req, \"count\")\nif err != nil {\n\treturn err\n}\nr.Count = count",
@@ -46,9 +61,24 @@ func TestPropertyRequestFuncs(t *testing.T) {
 			want:     "limit, err := httpx.FormValueInt64(req, \"limit\")\nif err != nil {\n\treturn err\n}\nr.Limit = limit",
 		},
 		{
+			name:     "path int8",
+			property: NewProperty("Value", types.Typ[types.Int8], ValueType{kind: KindInt8}, FieldTag{Type: TagTypePath, Value: "value"}),
+			want:     "value, err := httpx.PathValueInt8(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
+		},
+		{
+			name:     "path int16",
+			property: NewProperty("Value", types.Typ[types.Int16], ValueType{kind: KindInt16}, FieldTag{Type: TagTypePath, Value: "value"}),
+			want:     "value, err := httpx.PathValueInt16(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
+		},
+		{
 			name:     "path uint",
 			property: NewProperty("Value", types.Typ[types.Uint], ValueType{kind: KindUint}, FieldTag{Type: TagTypePath, Value: "value"}),
 			want:     "value, err := httpx.PathValueUint(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
+		},
+		{
+			name:     "path uint8",
+			property: NewProperty("Value", types.Typ[types.Uint8], ValueType{kind: KindUint8}, FieldTag{Type: TagTypePath, Value: "value"}),
+			want:     "value, err := httpx.PathValueUint8(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
 		},
 		{
 			name:     "path float32",
@@ -169,29 +199,29 @@ func TestPropertyRequestFuncParse(t *testing.T) {
 	assert.Equal(t, property.RequestFuncParse().String(), `// oas: unsupported parse tag "form" for Body`)
 }
 
-func TestPropertyAssignAndBind(t *testing.T) {
+func TestPropertyRequestAssignAndBind(t *testing.T) {
 	t.Run("assign pointer", func(t *testing.T) {
 		property := NewProperty("Target", types.Typ[types.String], ValueType{kind: KindString, pointer: true}, FieldTag{Type: TagTypePath, Value: "target"})
 		want := "target := req.PathValue(\"target\")\nr.Target = &target"
 
-		assert.Equal(t, property.Assign(property.value, `req.PathValue("target")`).String(), want)
+		assert.Equal(t, property.RequestAssign(property.value, `req.PathValue("target")`).String(), want)
 	})
 
 	t.Run("assign named", func(t *testing.T) {
 		property := NewProperty("Name", nil, ValueType{kind: KindString, named: true, name: "MyString"}, FieldTag{Type: TagTypeQuery, Value: "name"})
 
-		assert.Equal(t, property.Assign(property.value, "value").String(), "r.Name = MyString(value)")
+		assert.Equal(t, property.RequestAssign(property.value, "value").String(), "r.Name = MyString(value)")
 	})
 
 	t.Run("bind pointer named", func(t *testing.T) {
 		property := NewProperty("Count", types.Typ[types.Int], ValueType{kind: KindInt, pointer: true, named: true, name: "Count"}, FieldTag{Type: TagTypeQuery, Value: "count"})
 		want := "count, err := httpx.QueryParamInt(req, \"count\")\nif err != nil {\n\treturn err\n}\ncountValue := Count(count)\nr.Count = &countValue"
 
-		assert.Equal(t, property.Bind(property.value, `httpx.QueryParamInt(req, "count")`).String(), want)
+		assert.Equal(t, property.RequestBind(property.value, `httpx.QueryParamInt(req, "count")`).String(), want)
 	})
 }
 
-func TestPropertyAccessors(t *testing.T) {
+func TestPropertyRequestAccessors(t *testing.T) {
 	typ := types.Typ[types.Int]
 	property := NewProperty("UsePagination", typ, ValueType{}, FieldTag{Type: TagTypeQuery, Value: "usePagination"})
 
@@ -199,13 +229,13 @@ func TestPropertyAccessors(t *testing.T) {
 	assert.Equal(t, property.Type(), typ)
 	assert.Equal(t, property.TagType(), TagTypeQuery)
 	assert.Equal(t, property.TagValue(), "usePagination")
-	assert.Equal(t, property.TempName(), "usePagination")
+	assert.Equal(t, property.RequestTempName(), "usePagination")
 	assert.Equal(t, property.TypeName(), "int")
 	assert.Equal(t, (Property{}).TypeName(), "unknown")
-	assert.Equal(t, NewProperty("Err", nil, ValueType{}, FieldTag{}).TempName(), "errValue")
+	assert.Equal(t, NewProperty("Err", nil, ValueType{}, FieldTag{}).RequestTempName(), "errValue")
 }
 
-func TestValueType(t *testing.T) {
+func TestValueTypeRequestHelpers(t *testing.T) {
 	tests := []struct {
 		kind     ValueKind
 		suffix   string
@@ -215,9 +245,12 @@ func TestValueType(t *testing.T) {
 		{kind: KindString},
 		{kind: KindBool, suffix: "Bool", hasError: true},
 		{kind: KindInt, suffix: "Int", hasError: true},
+		{kind: KindInt8, suffix: "Int8", hasError: true},
+		{kind: KindInt16, suffix: "Int16", hasError: true},
 		{kind: KindInt32, suffix: "Int32", hasError: true},
 		{kind: KindInt64, suffix: "Int64", hasError: true},
 		{kind: KindUint, suffix: "Uint", hasError: true},
+		{kind: KindUint8, suffix: "Uint8", hasError: true},
 		{kind: KindUint32, suffix: "Uint32", hasError: true},
 		{kind: KindUint64, suffix: "Uint64", hasError: true},
 		{kind: KindFloat32, suffix: "Float32", hasError: true},
@@ -228,12 +261,12 @@ func TestValueType(t *testing.T) {
 
 	for _, test := range tests {
 		value := ValueType{kind: test.kind}
-		assert.Equal(t, value.Suffix(), test.suffix)
-		assert.Equal(t, value.HasError(), test.hasError)
+		assert.Equal(t, value.RequestSuffix(), test.suffix)
+		assert.Equal(t, value.RequestHasError(), test.hasError)
 	}
 
-	assert.Equal(t, (ValueType{}).Convert("value"), "value")
-	assert.Equal(t, (ValueType{named: true, name: "ID"}).Convert("value"), "ID(value)")
+	assert.Equal(t, (ValueType{}).RequestConvert("value"), "value")
+	assert.Equal(t, (ValueType{named: true, name: "ID"}).RequestConvert("value"), "ID(value)")
 }
 
 func TestMakeValueType(t *testing.T) {
@@ -259,9 +292,24 @@ func TestMakeValueType(t *testing.T) {
 			want: ValueType{kind: KindString},
 		},
 		{
+			name: "int8",
+			typ:  types.Typ[types.Int8],
+			want: ValueType{kind: KindInt8},
+		},
+		{
+			name: "int16",
+			typ:  types.Typ[types.Int16],
+			want: ValueType{kind: KindInt16},
+		},
+		{
 			name: "uint",
 			typ:  types.Typ[types.Uint],
 			want: ValueType{kind: KindUint},
+		},
+		{
+			name: "uint8",
+			typ:  types.Typ[types.Uint8],
+			want: ValueType{kind: KindUint8},
 		},
 		{
 			name: "uint32",
@@ -334,9 +382,12 @@ func TestValueKindFrom(t *testing.T) {
 		{basic: types.String, want: KindString},
 		{basic: types.Bool, want: KindBool},
 		{basic: types.Int, want: KindInt},
+		{basic: types.Int8, want: KindInt8},
+		{basic: types.Int16, want: KindInt16},
 		{basic: types.Int32, want: KindInt32},
 		{basic: types.Int64, want: KindInt64},
 		{basic: types.Uint, want: KindUint},
+		{basic: types.Uint8, want: KindUint8},
 		{basic: types.Uint32, want: KindUint32},
 		{basic: types.Uint64, want: KindUint64},
 		{basic: types.Float32, want: KindFloat32},
@@ -355,9 +406,12 @@ func TestValueKindFrom(t *testing.T) {
 		{expr: ast.NewIdent("string"), want: KindString},
 		{expr: ast.NewIdent("bool"), want: KindBool},
 		{expr: ast.NewIdent("int"), want: KindInt},
+		{expr: ast.NewIdent("int8"), want: KindInt8},
+		{expr: ast.NewIdent("int16"), want: KindInt16},
 		{expr: ast.NewIdent("int32"), want: KindInt32},
 		{expr: ast.NewIdent("int64"), want: KindInt64},
 		{expr: ast.NewIdent("uint"), want: KindUint},
+		{expr: ast.NewIdent("uint8"), want: KindUint8},
 		{expr: ast.NewIdent("uint32"), want: KindUint32},
 		{expr: ast.NewIdent("uint64"), want: KindUint64},
 		{expr: ast.NewIdent("float32"), want: KindFloat32},
