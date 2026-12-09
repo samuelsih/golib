@@ -2,6 +2,7 @@ package oas
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/guregu/null/v6"
 	"github.com/samuelsih/golib/httpx"
+	"github.com/samuelsih/golib/httpx/pbd"
 	"github.com/samuelsih/golib/oas/scalar"
 )
 
@@ -21,9 +23,37 @@ type Router struct {
 
 // New creates a Router with the given OpenAPI info.
 func New(info OAInfo) Router {
+	r := httpx.NewRouter()
+	r.ErrorHandler(DefaultErrorHandler())
+	r.NotFound(DefaultErrorNotFound())
+
 	return Router{
-		r:    httpx.NewRouter(),
+		r:    r,
 		oapi: OpenAPI{Info: info},
+	}
+}
+
+// DefaultErrorHandler writes errors as RFC 9457 problem details.
+func DefaultErrorHandler() httpx.ErrorHandler {
+	return func(w http.ResponseWriter, r *http.Request, err error) {
+		if serveErr, ok := errors.AsType[ServeContentError](err); ok {
+			_ = pbd.New(serveErr.Status).Write(w)
+			return
+		}
+
+		if problem, ok := errors.AsType[pbd.Problem](err); ok {
+			_ = problem.Write(w)
+			return
+		}
+
+		_ = pbd.New(http.StatusInternalServerError).Write(w)
+	}
+}
+
+// DefaultErrorNotFound writes 404 as RFC 9457 problem details.
+func DefaultErrorNotFound() httpx.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		return pbd.New(http.StatusNotFound).Write(w)
 	}
 }
 

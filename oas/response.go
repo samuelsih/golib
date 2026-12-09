@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/samuelsih/golib/httpx/pbd"
 	"github.com/samuelsih/golib/stringx"
 )
 
@@ -105,7 +104,7 @@ func (r SSEResp) WriteResponse(w http.ResponseWriter, _ *http.Request) error {
 	}
 
 	rc := http.NewResponseController(w)
-	
+
 	if w.Header().Get("Content-Type") == "" {
 		w.Header().Set("Content-Type", "text/event-stream")
 	}
@@ -136,8 +135,8 @@ func (c OctetStreamCtx) SetAttachmentFilename(filename string) {
 	c.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
 }
 
-// ServeContent serves content. On error it restores headers and returns a
-// problem detail instead of committing http.ServeContent's default error.
+// ServeContent serves content and restores the response headers if the content
+// cannot be served. On failure it returns ServeContentError.
 func (c OctetStreamCtx) ServeContent(name string, modtime time.Time, content io.ReadSeeker) error {
 	header := c.Header()
 	savedHeader := header.Clone()
@@ -152,7 +151,25 @@ func (c OctetStreamCtx) ServeContent(name string, modtime time.Time, content io.
 	clear(header)
 	maps.Copy(header, savedHeader)
 
-	return pbd.New(w.status, pbd.WithDetail(strings.TrimSpace(w.body.String())))
+	return ServeContentError{
+		Status: w.status,
+		Detail: strings.TrimSpace(w.body.String()),
+	}
+}
+
+// ServeContentError reports an error response produced by http.ServeContent.
+type ServeContentError struct {
+	Status int
+	Detail string
+}
+
+func (e ServeContentError) Error() string {
+	msg := fmt.Sprintf("%d %s", e.Status, http.StatusText(e.Status))
+	if e.Detail == "" {
+		return msg
+	}
+
+	return msg + ": " + e.Detail
 }
 
 // serveContentWriter captures error responses from http.ServeContent without
