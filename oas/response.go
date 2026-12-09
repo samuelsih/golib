@@ -1,22 +1,29 @@
 package oas
 
 import (
+	"bytes"
 	"encoding/json/v2"
 	"fmt"
 	"io"
+	"maps"
+	"mime"
 	"net/http"
+	"strings"
+	"time"
+
+	"github.com/samuelsih/golib/httpx/pbd"
+	"github.com/samuelsih/golib/stringx"
 )
 
-// Responder is the constraint for handler response types. Headers and status
-// codes can be set through Ctx.W().
+// Responder is the constraint for handler response types.
 type Responder interface {
-	WriteResponse(w http.ResponseWriter) error
+	WriteResponse(w http.ResponseWriter, r *http.Request) error
 }
 
-// EmptyResp writes no body.
-type EmptyResp struct{}
+// NoopResp writes no body.
+type NoopResp struct{}
 
-func (EmptyResp) WriteResponse(http.ResponseWriter) error {
+func (NoopResp) WriteResponse(http.ResponseWriter, *http.Request) error {
 	return nil
 }
 
@@ -25,7 +32,7 @@ type JSONResp[T any] struct {
 	Body T
 }
 
-func (r JSONResp[T]) WriteResponse(w http.ResponseWriter) error {
+func (r JSONResp[T]) WriteResponse(w http.ResponseWriter, _ *http.Request) error {
 	if w.Header().Get("Content-Type") == "" {
 		w.Header().Set("Content-Type", "application/json")
 	}
@@ -40,7 +47,7 @@ func (r JSONResp[T]) WriteResponse(w http.ResponseWriter) error {
 // ByteResp writes raw bytes.
 type ByteResp []byte
 
-func (r ByteResp) WriteResponse(w http.ResponseWriter) error {
+func (r ByteResp) WriteResponse(w http.ResponseWriter, _ *http.Request) error {
 	if _, err := w.Write(r); err != nil {
 		return fmt.Errorf("oas: write response body: %w", err)
 	}
@@ -51,9 +58,147 @@ func (r ByteResp) WriteResponse(w http.ResponseWriter) error {
 // StringResp writes a raw string.
 type StringResp string
 
-func (r StringResp) WriteResponse(w http.ResponseWriter) error {
+func (r StringResp) WriteResponse(w http.ResponseWriter, _ *http.Request) error {
 	if _, err := io.WriteString(w, string(r)); err != nil {
 		return fmt.Errorf("oas: write response body: %w", err)
+	}
+
+	return nil
+}
+
+// HTMLResp writes a raw HTML string.
+type HTMLResp string
+
+func (r HTMLResp) WriteResponse(w http.ResponseWriter, _ *http.Request) error {
+	if w.Header().Get("Content-Type") == "" {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	}
+
+	if _, err := io.WriteString(w, string(r)); err != nil {
+		return fmt.Errorf("oas: write response body: %w", err)
+	}
+
+	return nil
+}
+
+type SSECtx struct {
+	*http.ResponseController
+	w http.ResponseWriter
+}
+
+func (c SSECtx) WriteBytes(p []byte) error {
+	_, err := c.w.Write(p)
+	return err
+}
+
+func (c SSECtx) WriteString(s string) error {
+	_, err := c.w.Write(stringx.UnsafeToBytes(s))
+	return err
+}
+
+// SSEResp streams a response body.
+type SSEResp func(c SSECtx) error
+
+func (r SSEResp) WriteResponse(w http.ResponseWriter, _ *http.Request) error {
+	if r == nil {
+		return nil
+	}
+
+	rc := http.NewResponseController(w)
+	
+	if w.Header().Get("Content-Type") == "" {
+		w.Header().Set("Content-Type", "text/event-stream")
+	}
+
+	if w.Header().Get("Cache-Control") == "" {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+
+	if err := r(SSECtx{w: w, ResponseController: rc}); err != nil {
+		return fmt.Errorf("oas: stream response body: %w", err)
+	}
+
+	return nil
+}
+
+// OctetStreamCtx gives access to the response writer and request while serving
+// an octet-stream response.
+type OctetStreamCtx struct {
+	http.ResponseWriter
+	r *http.Request
+}
+
+func (c OctetStreamCtx) SetNoCacheControl() {
+	c.Header().Set("Cache-Control", "no-store")
+}
+
+func (c OctetStreamCtx) SetAttachmentFilename(filename string) {
+	c.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
+}
+
+// ServeContent serves content. On error it restores headers and returns a
+// problem detail instead of committing http.ServeContent's default error.
+func (c OctetStreamCtx) ServeContent(name string, modtime time.Time, content io.ReadSeeker) error {
+	header := c.Header()
+	savedHeader := header.Clone()
+
+	w := serveContentWriter{ResponseWriter: c.ResponseWriter}
+	http.ServeContent(&w, c.r, name, modtime, content)
+
+	if w.status == 0 {
+		return nil
+	}
+
+	clear(header)
+	maps.Copy(header, savedHeader)
+
+	return pbd.New(w.status, pbd.WithDetail(strings.TrimSpace(w.body.String())))
+}
+
+// serveContentWriter captures error responses from http.ServeContent without
+// committing them to the underlying writer.
+type serveContentWriter struct {
+	http.ResponseWriter
+	status    int
+	body      bytes.Buffer
+	committed bool
+}
+
+func (w *serveContentWriter) WriteHeader(code int) {
+	if w.committed || w.status != 0 {
+		return
+	}
+
+	if code >= http.StatusBadRequest {
+		w.status = code
+		return
+	}
+
+	w.committed = true
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *serveContentWriter) Write(p []byte) (int, error) {
+	if w.status != 0 {
+		return w.body.Write(p)
+	}
+
+	w.committed = true
+	return w.ResponseWriter.Write(p)
+}
+
+// OctetStreamResp writes an application/octet-stream response.
+type OctetStreamResp func(r *http.Request, ctx OctetStreamCtx) error
+
+func (r OctetStreamResp) WriteResponse(w http.ResponseWriter, req *http.Request) error {
+	if r == nil {
+		return nil
+	}
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+
+	if err := r(req, OctetStreamCtx{ResponseWriter: w, r: req}); err != nil {
+		return fmt.Errorf("oas: write octet stream response: %w", err)
 	}
 
 	return nil

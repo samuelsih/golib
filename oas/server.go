@@ -180,7 +180,7 @@ func (r *Router) bindHandler[I any, O Responder](fn func(Ctx[I]) (O, error)) htt
 			return err
 		}
 
-		return out.WriteResponse(w)
+		return out.WriteResponse(w, req)
 	}
 }
 
