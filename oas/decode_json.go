@@ -9,13 +9,6 @@ import (
 	"net/http"
 )
 
-// JSONError is implemented by the structured errors returned by DecodeJSON.
-// Use errors.As/errors.AsType to inspect a specific error type.
-type JSONError interface {
-	error
-	Unwrap() error
-}
-
 // JSONSyntaxError reports malformed JSON in the request body.
 type JSONSyntaxError struct {
 	// Offset is the 1-based byte offset of the error.
@@ -23,11 +16,11 @@ type JSONSyntaxError struct {
 	Err    error
 }
 
-func (e *JSONSyntaxError) Error() string {
+func (e JSONSyntaxError) Error() string {
 	return fmt.Sprintf("body contains badly-formed JSON (at character %d)", e.Offset)
 }
 
-func (e *JSONSyntaxError) Unwrap() error {
+func (e JSONSyntaxError) Unwrap() error {
 	return e.Err
 }
 
@@ -40,7 +33,7 @@ type JSONTypeError struct {
 	Err    error
 }
 
-func (e *JSONTypeError) Error() string {
+func (e JSONTypeError) Error() string {
 	if e.Field != "" {
 		return fmt.Sprintf("body contains incorrect JSON type for field %q", e.Field)
 	}
@@ -48,7 +41,7 @@ func (e *JSONTypeError) Error() string {
 	return fmt.Sprintf("body contains incorrect JSON type (at character %d)", e.Offset)
 }
 
-func (e *JSONTypeError) Unwrap() error {
+func (e JSONTypeError) Unwrap() error {
 	return e.Err
 }
 
@@ -57,11 +50,11 @@ type JSONTargetError struct {
 	Err error
 }
 
-func (e *JSONTargetError) Error() string {
+func (e JSONTargetError) Error() string {
 	return fmt.Sprintf("invalid unmarshal error: %v", e.Err)
 }
 
-func (e *JSONTargetError) Unwrap() error {
+func (e JSONTargetError) Unwrap() error {
 	return e.Err
 }
 
@@ -70,20 +63,37 @@ type JSONMultipleValuesError struct {
 	Err error
 }
 
-func (e *JSONMultipleValuesError) Error() string {
+func (e JSONMultipleValuesError) Error() string {
 	return "body must only contain a single JSON value"
 }
 
-func (e *JSONMultipleValuesError) Unwrap() error {
+func (e JSONMultipleValuesError) Unwrap() error {
 	return e.Err
 }
 
-var (
-	_ JSONError = (*JSONSyntaxError)(nil)
-	_ JSONError = (*JSONTypeError)(nil)
-	_ JSONError = (*JSONTargetError)(nil)
-	_ JSONError = (*JSONMultipleValuesError)(nil)
-)
+func IsDecodeJSONError(err error) bool {
+	if err == nil {
+		return false
+	}
+
+	if _, ok := errors.AsType[JSONSyntaxError](err); ok {
+		return true
+	}
+
+	if _, ok := errors.AsType[JSONTypeError](err); ok {
+		return true
+	}
+
+	if _, ok := errors.AsType[JSONTargetError](err); ok {
+		return true
+	}
+
+	if _, ok := errors.AsType[JSONMultipleValuesError](err); ok {
+		return true
+	}
+
+	return false
+}
 
 func DecodeJSON[T any](r *http.Request, dst T) error {
 	dec := jsontext.NewDecoder(r.Body)
@@ -96,7 +106,7 @@ func DecodeJSON[T any](r *http.Request, dst T) error {
 		}
 
 		if syntacticError, ok := errors.AsType[*jsontext.SyntacticError](err); ok {
-			return &JSONSyntaxError{
+			return JSONSyntaxError{
 				Offset: syntacticError.ByteOffset + 1,
 				Err:    err,
 			}
@@ -104,10 +114,10 @@ func DecodeJSON[T any](r *http.Request, dst T) error {
 
 		if semanticError, ok := errors.AsType[*json.SemanticError](err); ok {
 			if semanticError.JSONKind == jsontext.KindInvalid {
-				return &JSONTargetError{Err: err}
+				return JSONTargetError{Err: err}
 			}
 
-			return &JSONTypeError{
+			return JSONTypeError{
 				Field:  string(semanticError.JSONPointer),
 				Offset: semanticError.ByteOffset + 1,
 				Err:    err,
@@ -118,7 +128,7 @@ func DecodeJSON[T any](r *http.Request, dst T) error {
 	}
 
 	if err := json.UnmarshalDecode(dec, &struct{}{}); !errors.Is(err, io.EOF) {
-		return &JSONMultipleValuesError{Err: err}
+		return JSONMultipleValuesError{Err: err}
 	}
 
 	return nil

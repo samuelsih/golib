@@ -38,13 +38,18 @@ func New(info OAInfo) Router {
 // DefaultErrorHandler writes errors as RFC 9457 problem details.
 func DefaultErrorHandler() httpx.ErrorHandler {
 	return func(w http.ResponseWriter, r *http.Request, err error) {
-		if serveErr, ok := errors.AsType[ServeContentError](err); ok {
-			_ = pbd.New(serveErr.Status).Write(w)
+		if problem, ok := errors.AsType[pbd.Problem](err); ok {
+			_ = problem.Write(w)
 			return
 		}
 
-		if problem, ok := errors.AsType[pbd.Problem](err); ok {
-			_ = problem.Write(w)
+		if IsDecodeJSONError(err) {
+			_ = pbd.New(http.StatusBadRequest).Write(w)
+			return
+		}
+
+		if serveErr, ok := errors.AsType[ServeContentError](err); ok {
+			_ = pbd.New(serveErr.Status).Write(w)
 			return
 		}
 
