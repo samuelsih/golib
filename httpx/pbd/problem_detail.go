@@ -19,6 +19,7 @@ type Option func(*Problem)
 type ErrorDetail struct {
 	Location string `json:"location"`
 	Message  string `json:"message"`
+	Type     string `json:"type"`
 }
 
 // Problem is an RFC 9457 problem details object.

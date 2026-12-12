@@ -63,7 +63,7 @@ func TestProblemMarshalsRFC9457(t *testing.T) {
 		"detail": "email is invalid",
 		"code":   "invalid_request",
 		"errors": []any{
-			map[string]any{"location": "profile.age", "message": "must be positive"},
+			map[string]any{"location": "profile.age", "message": "must be positive", "type": ""},
 		},
 	}
 
