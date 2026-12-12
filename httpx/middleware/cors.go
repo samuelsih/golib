@@ -11,26 +11,26 @@ import (
 
 // CORSCfg configures the CORS middleware.
 type CORSCfg struct {
-	// AllowOrigins lists the allowed origins. "*" allows any origin and an
-	// empty list allows none.
+	// AllowOrigins lists the allowed origins. "*" allows any origin. An empty
+	// list allows none.
 	AllowOrigins []string
 
-	// AllowMethods lists the methods returned for preflight requests.
+	// AllowMethods lists the methods that CORS returns in preflight responses.
 	// It defaults to GET, HEAD, and POST.
 	AllowMethods []string
 
-	// AllowHeaders lists the headers returned for preflight requests.
+	// AllowHeaders lists the headers that CORS returns in preflight responses.
 	// It defaults to the requested headers.
 	AllowHeaders []string
 
-	// ExposedHeaders lists the response headers that browser scripts may read.
+	// ExposedHeaders lists the response headers that browser scripts can read.
 	ExposedHeaders []string
 
 	// AllowCredentials permits cookies and HTTP authentication.
 	AllowCredentials bool
 
 	// MaxAge is the preflight cache time. The zero value omits the header.
-	// Use MaxAgeZero to send 0 or MaxAgeSeconds to send a positive value.
+	// Use MaxAgeZero to send 0. Use MaxAgeSeconds to send a positive value.
 	MaxAge MaxAge
 }
 
@@ -49,7 +49,7 @@ func (m MaxAge) headerValue() (string, bool) {
 	return strconv.Itoa(m.seconds), true
 }
 
-// MaxAgeZero returns a MaxAge that sends 0 seconds, which disables preflight
+// MaxAgeZero returns a MaxAge that sends 0 seconds. This disables preflight
 // caching.
 func MaxAgeZero() MaxAge {
 	return MaxAge{send: true}
