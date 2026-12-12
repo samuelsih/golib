@@ -81,6 +81,11 @@ func TestPropertyRequestFuncs(t *testing.T) {
 			want:     "value, err := httpx.PathValueUint8(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
 		},
 		{
+			name:     "path uint16",
+			property: NewProperty("Value", types.Typ[types.Uint16], ValueType{kind: KindUint16}, FieldTag{Type: TagTypePath, Value: "value"}),
+			want:     "value, err := httpx.PathValueUint16(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
+		},
+		{
 			name:     "path float32",
 			property: NewProperty("Value", types.Typ[types.Float32], ValueType{kind: KindFloat32}, FieldTag{Type: TagTypePath, Value: "value"}),
 			want:     "value, err := httpx.PathValueFloat32(req, \"value\")\nif err != nil {\n\treturn err\n}\nr.Value = value",
@@ -109,6 +114,11 @@ func TestPropertyRequestFuncs(t *testing.T) {
 			name:     "query uint32",
 			property: NewProperty("Count", types.Typ[types.Uint32], ValueType{kind: KindUint32}, FieldTag{Type: TagTypeQuery, Value: "count"}),
 			want:     "count, err := httpx.QueryParamUint32(req, \"count\")\nif err != nil {\n\treturn err\n}\nr.Count = count",
+		},
+		{
+			name:     "query uint16",
+			property: NewProperty("Count", types.Typ[types.Uint16], ValueType{kind: KindUint16}, FieldTag{Type: TagTypeQuery, Value: "count"}),
+			want:     "count, err := httpx.QueryParamUint16(req, \"count\")\nif err != nil {\n\treturn err\n}\nr.Count = count",
 		},
 		{
 			name:     "header float64",
@@ -174,6 +184,61 @@ func TestPropertyRequestFuncs(t *testing.T) {
 			name:     "unsupported type",
 			property: NewProperty("Field", nil, ValueType{kind: KindOther}, FieldTag{Type: TagTypeQuery, Value: "field"}),
 			want:     "// oas: unsupported type unknown for Field",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			assert.Equal(t, test.property.RequestFunc().String(), test.want)
+		})
+	}
+}
+
+func TestPropertyRequestFuncsNull(t *testing.T) {
+	tests := []struct {
+		name     string
+		property Property
+		want     string
+	}{
+		{
+			name:     "query null string",
+			property: NewProperty("Name", nil, ValueType{kind: KindString, nullType: "null.String"}, FieldTag{Type: TagTypeQuery, Value: "name"}),
+			want:     "name, err := httpx.QueryParamNullString(req, \"name\")\nif err != nil {\n\treturn err\n}\nr.Name = name",
+		},
+		{
+			name:     "query null int",
+			property: NewProperty("Page", nil, ValueType{kind: KindInt, nullType: "null.Int"}, FieldTag{Type: TagTypeQuery, Value: "page"}),
+			want:     "page, err := httpx.QueryParamNullInt(req, \"page\")\nif err != nil {\n\treturn err\n}\nr.Page = page",
+		},
+		{
+			name:     "header null bool",
+			property: NewProperty("Flag", nil, ValueType{kind: KindBool, nullType: "null.Bool"}, FieldTag{Type: TagTypeHeader, Value: "x-flag"}),
+			want:     "flag, err := httpx.GetReqHeaderNullBool(req, \"x-flag\")\nif err != nil {\n\treturn err\n}\nr.Flag = flag",
+		},
+		{
+			name:     "cookie null UUID",
+			property: NewProperty("Token", nil, ValueType{kind: KindUUID, nullType: "null.Value[uuid.UUID]"}, FieldTag{Type: TagTypeCookie, Value: "token"}),
+			want:     "token, err := httpx.CookieNullUUID(req, \"token\")\nif err != nil {\n\treturn err\n}\nr.Token = token",
+		},
+		{
+			name:     "form null time",
+			property: NewProperty("StartAt", nil, ValueType{kind: KindTime, nullType: "null.Time"}, FieldTag{Type: TagTypeForm, Value: "start_at", TimeFormat: "time.RFC3339"}),
+			want:     "startAt, err := httpx.FormValueNullTime(req, \"start_at\", time.RFC3339)\nif err != nil {\n\treturn err\n}\nr.StartAt = startAt",
+		},
+		{
+			name:     "query null uint16",
+			property: NewProperty("Count", nil, ValueType{kind: KindUint16, nullType: "null.Value[uint16]"}, FieldTag{Type: TagTypeQuery, Value: "count"}),
+			want:     "count, err := httpx.QueryParamNullUint16(req, \"count\")\nif err != nil {\n\treturn err\n}\nr.Count = count",
+		},
+		{
+			name:     "path null int",
+			property: NewProperty("ID", nil, ValueType{kind: KindInt, nullType: "null.Int"}, FieldTag{Type: TagTypePath, Value: "id"}),
+			want:     "// oas: null.Int is not supported for path ID",
+		},
+		{
+			name:     "unsupported null value",
+			property: NewProperty("Field", nil, ValueType{kind: KindOther, nullType: "null.Value[int16]"}, FieldTag{Type: TagTypeQuery, Value: "field"}),
+			want:     "// oas: unsupported type null.Value[int16] for Field",
 		},
 	}
 
@@ -251,6 +316,7 @@ func TestValueTypeRequestHelpers(t *testing.T) {
 		{kind: KindInt64, suffix: "Int64", hasError: true},
 		{kind: KindUint, suffix: "Uint", hasError: true},
 		{kind: KindUint8, suffix: "Uint8", hasError: true},
+		{kind: KindUint16, suffix: "Uint16", hasError: true},
 		{kind: KindUint32, suffix: "Uint32", hasError: true},
 		{kind: KindUint64, suffix: "Uint64", hasError: true},
 		{kind: KindFloat32, suffix: "Float32", hasError: true},
@@ -267,6 +333,11 @@ func TestValueTypeRequestHelpers(t *testing.T) {
 
 	assert.Equal(t, (ValueType{}).RequestConvert("value"), "value")
 	assert.Equal(t, (ValueType{named: true, name: "ID"}).RequestConvert("value"), "ID(value)")
+	assert.Equal(t, (ValueType{kind: KindString}).RequestHelperSuffix(), "")
+	assert.Equal(t, (ValueType{kind: KindString, nullType: "null.String"}).RequestHelperSuffix(), "NullString")
+	assert.Equal(t, (ValueType{kind: KindInt, nullType: "null.Int"}).RequestHelperSuffix(), "NullInt")
+	assert.Equal(t, (ValueType{kind: KindUint16, nullType: "null.Value[uint16]"}).RequestHelperSuffix(), "NullUint16")
+	assert.True(t, (ValueType{kind: KindString, nullType: "null.String"}).RequestHasError())
 }
 
 func TestMakeValueType(t *testing.T) {
@@ -353,6 +424,36 @@ func TestMakeValueType(t *testing.T) {
 			want: ValueType{kind: KindTime},
 		},
 		{
+			name: "null string",
+			expr: nullSelector("String"),
+			want: ValueType{kind: KindString, nullType: "null.String"},
+		},
+		{
+			name: "null int pointer",
+			expr: &ast.StarExpr{X: nullSelector("Int")},
+			want: ValueType{kind: KindInt, pointer: true, nullType: "null.Int"},
+		},
+		{
+			name: "null value int8",
+			expr: &ast.IndexExpr{X: nullSelector("Value"), Index: ast.NewIdent("int8")},
+			want: ValueType{kind: KindInt8, nullType: "null.Value[int8]"},
+		},
+		{
+			name: "null value uuid",
+			expr: &ast.IndexExpr{X: nullSelector("Value"), Index: &ast.SelectorExpr{X: ast.NewIdent("uuid"), Sel: ast.NewIdent("UUID")}},
+			want: ValueType{kind: KindUUID, nullType: "null.Value[uuid.UUID]"},
+		},
+		{
+			name: "null value unsupported",
+			expr: &ast.IndexExpr{X: nullSelector("Value"), Index: ast.NewIdent("int16")},
+			want: ValueType{kind: KindOther, nullType: "null.Value[int16]"},
+		},
+		{
+			name: "null byte unsupported",
+			expr: nullSelector("Byte"),
+			want: ValueType{kind: KindOther, nullType: "null.Byte"},
+		},
+		{
 			name: "fallback expression",
 			expr: ast.NewIdent("int"),
 			want: ValueType{kind: KindInt},
@@ -374,6 +475,10 @@ func TestMakeValueType(t *testing.T) {
 	assert.Equal(t, Qualifier(localPkg)(nil), "")
 }
 
+func nullSelector(name string) *ast.SelectorExpr {
+	return &ast.SelectorExpr{X: ast.NewIdent("null"), Sel: ast.NewIdent(name)}
+}
+
 func TestValueKindFrom(t *testing.T) {
 	basicTests := []struct {
 		basic types.BasicKind
@@ -388,6 +493,7 @@ func TestValueKindFrom(t *testing.T) {
 		{basic: types.Int64, want: KindInt64},
 		{basic: types.Uint, want: KindUint},
 		{basic: types.Uint8, want: KindUint8},
+		{basic: types.Uint16, want: KindUint16},
 		{basic: types.Uint32, want: KindUint32},
 		{basic: types.Uint64, want: KindUint64},
 		{basic: types.Float32, want: KindFloat32},
@@ -412,6 +518,7 @@ func TestValueKindFrom(t *testing.T) {
 		{expr: ast.NewIdent("int64"), want: KindInt64},
 		{expr: ast.NewIdent("uint"), want: KindUint},
 		{expr: ast.NewIdent("uint8"), want: KindUint8},
+		{expr: ast.NewIdent("uint16"), want: KindUint16},
 		{expr: ast.NewIdent("uint32"), want: KindUint32},
 		{expr: ast.NewIdent("uint64"), want: KindUint64},
 		{expr: ast.NewIdent("float32"), want: KindFloat32},

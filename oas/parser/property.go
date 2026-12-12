@@ -85,6 +85,10 @@ func (p Property) RequestFuncFor(tag TagType) RequestFunc {
 	}
 
 	if tag == TagTypePath {
+		if p.value.nullType != "" {
+			return RequestCommentFunc("oas: %s is not supported for path %s", p.TypeName(), p.FieldName)
+		}
+
 		if p.value.kind == KindTime {
 			format, ok := p.tag.TimeLayout()
 			if !ok {
@@ -95,7 +99,7 @@ func (p Property) RequestFuncFor(tag TagType) RequestFunc {
 		}
 
 		switch p.value.kind {
-		case KindInt8, KindInt16, KindUint, KindUint8, KindFloat32, KindFloat64, KindUint32, KindUint64:
+		case KindInt8, KindInt16, KindUint, KindUint8, KindUint16, KindFloat32, KindFloat64, KindUint32, KindUint64:
 			return p.RequestBind(p.value, fmt.Sprintf("httpx.PathValue%s(req, %q)", p.value.RequestSuffix(), p.ParamName))
 		}
 
@@ -117,10 +121,10 @@ func (p Property) RequestFuncFor(tag TagType) RequestFunc {
 			return RequestCommentFunc("oas: %s requires timeFormat or timeFormatRaw", p.FieldName)
 		}
 
-		return p.RequestBind(p.value, fmt.Sprintf("%sTime(req, %q, %s)", base, p.ParamName, format))
+		return p.RequestBind(p.value, fmt.Sprintf("%s%s(req, %q, %s)", base, p.value.RequestHelperSuffix(), p.ParamName, format))
 	}
 
-	call := fmt.Sprintf("%s%s(req, %q)", base, p.value.RequestSuffix(), p.ParamName)
+	call := fmt.Sprintf("%s%s(req, %q)", base, p.value.RequestHelperSuffix(), p.ParamName)
 
 	return p.RequestBind(p.value, call)
 }
@@ -183,6 +187,14 @@ func (p Property) RequestTempName() string {
 
 // TypeName returns the Go type name of the property.
 func (p Property) TypeName() string {
+	if p.value.nullType != "" {
+		if p.value.pointer {
+			return "*" + p.value.nullType
+		}
+
+		return p.value.nullType
+	}
+
 	if p.GoType == nil {
 		return "unknown"
 	}
@@ -204,6 +216,7 @@ const (
 	KindInt64
 	KindUint
 	KindUint8
+	KindUint16
 	KindUint32
 	KindUint64
 	KindFloat32
@@ -214,10 +227,11 @@ const (
 
 // ValueType describes how a Go value is read and assigned.
 type ValueType struct {
-	kind    ValueKind
-	pointer bool
-	named   bool
-	name    string
+	kind     ValueKind
+	pointer  bool
+	named    bool
+	name     string
+	nullType string
 }
 
 // RequestSuffix returns the oas request helper suffix for the value kind.
@@ -239,6 +253,8 @@ func (v ValueType) RequestSuffix() string {
 		return "Uint"
 	case KindUint8:
 		return "Uint8"
+	case KindUint16:
+		return "Uint16"
 	case KindUint32:
 		return "Uint32"
 	case KindUint64:
@@ -259,7 +275,21 @@ func (v ValueType) RequestSuffix() string {
 // RequestHasError reports whether reading the value can fail while binding a
 // request.
 func (v ValueType) RequestHasError() bool {
-	return v.kind != KindString && v.kind != KindOther
+	return v.nullType != "" || (v.kind != KindString && v.kind != KindOther)
+}
+
+// RequestHelperSuffix returns the oas request helper suffix for the value,
+// including the Null prefix for null values.
+func (v ValueType) RequestHelperSuffix() string {
+	if v.nullType == "" {
+		return v.RequestSuffix()
+	}
+
+	if v.kind == KindString {
+		return "NullString"
+	}
+
+	return "Null" + v.RequestSuffix()
 }
 
 // RequestConvert wraps expr in the named type of the value, when needed while
@@ -274,6 +304,10 @@ func (v ValueType) RequestConvert(expr string) string {
 
 // MakeValueType describes the bindable type of typ.
 func MakeValueType(typ types.Type, expr ast.Expr, pkg *types.Package) ValueType {
+	if value, ok := nullValueTypeFromExpr(expr); ok {
+		return value
+	}
+
 	var value ValueType
 
 	for typ != nil {
@@ -339,6 +373,8 @@ func KindFromBasic(kind types.BasicKind) ValueKind {
 		return KindUint
 	case types.Uint8:
 		return KindUint8
+	case types.Uint16:
+		return KindUint16
 	case types.Uint32:
 		return KindUint32
 	case types.Uint64:
@@ -387,6 +423,8 @@ func KindFromExpr(expr ast.Expr) ValueKind {
 			return KindUint
 		case "uint8":
 			return KindUint8
+		case "uint16":
+			return KindUint16
 		case "uint32":
 			return KindUint32
 		case "uint64":
@@ -401,6 +439,90 @@ func KindFromExpr(expr ast.Expr) ValueKind {
 	}
 
 	return KindOther
+}
+
+func nullValueTypeFromExpr(expr ast.Expr) (ValueType, bool) {
+	pointer := false
+
+	for {
+		star, ok := expr.(*ast.StarExpr)
+		if !ok {
+			break
+		}
+
+		pointer = true
+		expr = star.X
+	}
+
+	switch e := expr.(type) {
+	case *ast.SelectorExpr:
+		ident, ok := e.X.(*ast.Ident)
+		if !ok || ident.Name != "null" {
+			return ValueType{}, false
+		}
+
+		value := ValueType{pointer: pointer, nullType: types.ExprString(expr)}
+
+		if kind, ok := nullKindFromName(e.Sel.Name); ok {
+			value.kind = kind
+		}
+
+		return value, true
+	case *ast.IndexExpr:
+		sel, ok := e.X.(*ast.SelectorExpr)
+		if !ok {
+			return ValueType{}, false
+		}
+
+		ident, ok := sel.X.(*ast.Ident)
+		if !ok || ident.Name != "null" || sel.Sel.Name != "Value" {
+			return ValueType{}, false
+		}
+
+		value := ValueType{pointer: pointer, nullType: types.ExprString(expr)}
+
+		if kind := KindFromExpr(e.Index); nullValueKindSupported(kind) {
+			value.kind = kind
+		}
+
+		return value, true
+	default:
+		return ValueType{}, false
+	}
+}
+
+func nullKindFromName(name string) (ValueKind, bool) {
+	switch name {
+	case "String":
+		return KindString, true
+	case "Bool":
+		return KindBool, true
+	case "Int":
+		return KindInt, true
+	case "Int16":
+		return KindInt16, true
+	case "Int32":
+		return KindInt32, true
+	case "Int64":
+		return KindInt64, true
+	case "Float":
+		return KindFloat64, true
+	case "Time":
+		return KindTime, true
+	default:
+		return KindOther, false
+	}
+}
+
+// nullValueKindSupported reports whether the httpx Null helper for kind
+// returns null.Value[kind] instead of a dedicated null type.
+func nullValueKindSupported(kind ValueKind) bool {
+	switch kind {
+	case KindInt8, KindUint, KindUint8, KindUint16, KindFloat32, KindUint32, KindUint64, KindUUID:
+		return true
+	default:
+		return false
+	}
 }
 
 // IsUUID reports whether t is the UUID type.

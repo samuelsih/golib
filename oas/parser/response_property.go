@@ -28,8 +28,14 @@ func (p Property) ResponseFuncHeader() ResponseFunc {
 			value = "*" + value
 		}
 
+		helper := "httpx.SetRespHeaderTime"
+		if p.value.nullType != "" {
+			helper = "httpx.SetRespHeaderNullTime"
+		}
+
 		return p.responseGuard(fmt.Sprintf(
-			"httpx.SetRespHeaderTime(w, %q, %s, %s)",
+			"%s(w, %q, %s, %s)",
+			helper,
 			p.ParamName,
 			value,
 			format,
@@ -52,6 +58,10 @@ func (p Property) ResponseFuncCookie() ResponseFunc {
 		}
 
 		return NewResponseFunc(fmt.Sprintf("http.SetCookie(w, &r.%s)", p.FieldName))
+	}
+
+	if p.value.nullType != "" {
+		return ResponseCommentFunc("oas: null type %s is not supported for response cookie %s", p.TypeName(), p.FieldName)
 	}
 
 	value := "r." + p.FieldName
@@ -109,6 +119,15 @@ func (p Property) responseHeaderValue() (string, string, bool) {
 		value = "*" + value
 	}
 
+	if p.value.nullType != "" {
+		suffix := p.value.RequestSuffix()
+		if p.value.kind == KindString {
+			suffix = "String"
+		}
+
+		return "httpx.SetRespHeaderNull" + suffix, value, true
+	}
+
 	helper, cast := "", ""
 
 	switch p.value.kind {
@@ -130,6 +149,8 @@ func (p Property) responseHeaderValue() (string, string, bool) {
 		helper, cast = "httpx.SetRespHeaderUint", "uint"
 	case KindUint8:
 		helper, cast = "httpx.SetRespHeaderUint8", "uint8"
+	case KindUint16:
+		helper, cast = "httpx.SetRespHeaderUint16", "uint16"
 	case KindUint32:
 		helper, cast = "httpx.SetRespHeaderUint32", "uint32"
 	case KindUint64:
