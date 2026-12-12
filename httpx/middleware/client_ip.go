@@ -54,9 +54,9 @@ func ClientIPFromHeader(header string, trustedIPPrefixes ...string) httpx.Middle
 	}
 }
 
-// GetClientIP returns the client IP stored in the request context, or "".
-func GetClientIP(r *http.Request) string {
-	ip, _ := r.Context().Value(ClientIPKey).(string)
+// GetClientIP returns the client IP stored in the context, or "".
+func GetClientIP(ctx context.Context) string {
+	ip, _ := ctx.Value(ClientIPKey).(string)
 	return ip
 }
 

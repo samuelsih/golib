@@ -80,7 +80,7 @@ func LoggerWriteSlog(r *http.Request, v LogValues) {
 		slog.String("path", v.Path),
 		slog.String("host", v.Host),
 		slog.String("request_id", v.ReqID),
-		slog.String("client_ip", cmp.Or(GetClientIP(r), v.ClientIP)),
+		slog.String("client_ip", cmp.Or(GetClientIP(r.Context()), v.ClientIP)),
 		slog.String("user_agent", v.UserAgent),
 		slog.String("referer", v.Referer),
 		slog.Int("status", v.StatusCode),
@@ -132,7 +132,7 @@ func Logger(cfg LoggerCfg) httpx.Middleware {
 					DurationMs:    time.Since(start).Milliseconds(),
 					UserAgent:     r.UserAgent(),
 					Referer:       r.Referer(),
-					ClientIP:      cmp.Or(GetClientIP(r), clientIP(r)),
+					ClientIP:      cmp.Or(GetClientIP(r.Context()), clientIP(r)),
 					RespSizeBytes: rec.size,
 					Err:           err,
 				})

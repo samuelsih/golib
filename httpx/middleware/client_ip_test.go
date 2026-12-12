@@ -88,7 +88,7 @@ func serveClientIP(t *testing.T, mw httpx.Middleware, req *http.Request) string 
 	var got string
 
 	handler := mw(func(_ http.ResponseWriter, r *http.Request) error {
-		got = GetClientIP(r)
+		got = GetClientIP(r.Context())
 		return nil
 	})
 
