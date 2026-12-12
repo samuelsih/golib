@@ -48,6 +48,19 @@ func DefaultErrorHandler() httpx.ErrorHandler {
 			return
 		}
 
+		if e, ok := errors.AsType[httpx.ValueParseError](err); ok {
+			errs := []pbd.ErrorDetail{
+				{
+					Location: e.Name,
+					Message:  "Invalid value",
+					Type:     e.Target,
+				},
+			}
+
+			_ = pbd.New(http.StatusUnprocessableEntity, pbd.WithErrors(errs)).Write(w)
+			return
+		}
+
 		if serveErr, ok := errors.AsType[ServeContentError](err); ok {
 			_ = pbd.New(serveErr.Status).Write(w)
 			return
