@@ -1,7 +1,9 @@
 package oas
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"maps"
 )
 
 type Paths struct {
@@ -20,11 +22,42 @@ func (p *Paths) AddOperation(method HttpMethod, path string, op *Operation) {
 }
 
 func (p Paths) MarshalJSON() ([]byte, error) {
-	return flattenMarshalJSON(p.Paths, p.SpecExtensions)
+	members := make(map[string]any, len(p.Paths)+len(p.SpecExtensions.Extensions))
+	for key, value := range p.Paths {
+		members[key] = value
+	}
+	maps.Copy(members, p.SpecExtensions.Extensions)
+	return json.Marshal(members, json.Deterministic(true))
 }
 
 func (p *Paths) UnmarshalJSON(data []byte) error {
-	return flattenUnmarshalJSON(data, &p.Paths, &p.SpecExtensions)
+	var members map[string]jsontext.Value
+	if err := json.Unmarshal(data, &members); err != nil {
+		return err
+	}
+
+	p.Paths = nil
+	p.SpecExtensions.Extensions = nil
+	for key, raw := range members {
+		if isExtension(key) {
+			var value any
+			if err := json.Unmarshal(raw, &value); err != nil {
+				return err
+			}
+			p.AddExtension(key, value)
+			continue
+		}
+
+		var item *PathItem
+		if err := json.Unmarshal(raw, &item); err != nil {
+			return err
+		}
+		if p.Paths == nil {
+			p.Paths = make(map[string]*PathItem)
+		}
+		p.Paths[key] = item
+	}
+	return nil
 }
 
 type PathItem struct {
@@ -34,11 +67,46 @@ type PathItem struct {
 }
 
 func (i PathItem) MarshalJSON() ([]byte, error) {
-	return flattenMarshalJSON(i.Operations, i.PathItemObject, i.SpecExtensions)
+	members := make(map[string]any, len(i.Operations)+len(i.SpecExtensions.Extensions))
+	for method, operation := range i.Operations {
+		members[string(method)] = operation
+	}
+	maps.Copy(members, i.SpecExtensions.Extensions)
+	return json.Marshal(struct {
+		Members map[string]any `json:",embed"`
+		PathItemObject
+	}{members, i.PathItemObject}, json.Deterministic(true))
 }
 
 func (i *PathItem) UnmarshalJSON(data []byte) error {
-	return flattenUnmarshalJSON(data, &i.Operations, &i.PathItemObject, &i.SpecExtensions)
+	var value struct {
+		PathItemObject
+		Members map[string]jsontext.Value `json:",embed"`
+	}
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+
+	i.PathItemObject = value.PathItemObject
+	i.Operations = nil
+	i.SpecExtensions.Extensions = nil
+	for key, raw := range value.Members {
+		if isExtension(key) {
+			var extension any
+			if err := json.Unmarshal(raw, &extension); err != nil {
+				return err
+			}
+			i.AddExtension(key, extension)
+			continue
+		}
+
+		var operation *Operation
+		if err := json.Unmarshal(raw, &operation); err != nil {
+			return err
+		}
+		i.AddOperation(HttpMethod(key), operation)
+	}
+	return nil
 }
 
 type HttpMethod string
@@ -54,32 +122,22 @@ const (
 	TRACE   HttpMethod = "trace"
 )
 
-type Operations struct {
-	Operations map[HttpMethod]*Operation
-}
+type Operations map[HttpMethod]*Operation
 
 func (v *Operations) AddOperation(method HttpMethod, op *Operation) {
-	if v == nil {
+	if v == nil || op == nil {
 		return
 	}
-	if v.Operations == nil {
-		v.Operations = make(map[HttpMethod]*Operation)
+	if *v == nil {
+		*v = make(Operations)
 	}
-	v.Operations[method] = op
-}
-
-func (v Operations) MarshalJSON() ([]byte, error) {
-	return json.Marshal(v.Operations)
-}
-
-func (v *Operations) UnmarshalJSON(data []byte) error {
-	return json.Unmarshal(data, &v.Operations)
+	(*v)[method] = op
 }
 
 type PathItemObject struct {
-	Summary     string `json:"summary,omitempty"`
-	Description string `json:"description,omitempty"`
+	Summary     string `json:"summary,omitzero"`
+	Description string `json:"description,omitzero"`
 
-	Servers    []*Server    `json:"servers,omitempty"`
-	Parameters []*Parameter `json:"parameters,omitempty"`
+	Servers    []*Server    `json:"servers,omitzero"`
+	Parameters []*Parameter `json:"parameters,omitzero"`
 }

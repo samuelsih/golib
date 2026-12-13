@@ -1,7 +1,7 @@
 package oas
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 )
 
 func NewSchema(tpe Type, fmt string) *Schema {
@@ -13,7 +13,7 @@ func NewSchema(tpe Type, fmt string) *Schema {
 
 func RefSchemaByRefer(refer Refer) *Schema {
 	return &Schema{
-		Refer: refer,
+		Ref: refer.RefString(),
 	}
 }
 
@@ -129,6 +129,27 @@ type Schema struct {
 	SpecExtensions
 }
 
+func (s Schema) MarshalJSON() ([]byte, error) {
+	return marshalReference(s.Reference, struct {
+		SchemaObject
+		Extensions map[string]any `json:",embed"`
+	}{s.SchemaObject, s.SpecExtensions.Extensions})
+}
+
+func (s *Schema) UnmarshalJSON(data []byte) error {
+	var value struct {
+		SchemaObject
+		Extensions map[string]any `json:",embed"`
+	}
+	found, err := unmarshalReference(data, &s.Reference, &value)
+	if err != nil || found {
+		return err
+	}
+	s.SchemaObject = value.SchemaObject
+	s.SpecExtensions.Extensions = filterExtensions(value.Extensions)
+	return nil
+}
+
 func (s Schema) WithValidation(validation *SchemaValidation) *Schema {
 	s.Enum = validation.Enum
 
@@ -185,84 +206,76 @@ func (s Schema) WithDiscriminator(discriminator *Discriminator) *Schema {
 	return &s
 }
 
-func (s Schema) MarshalJSON() ([]byte, error) {
-	return s.MarshalJSONRefFirst(s.SchemaObject, s.SpecExtensions)
-}
-
-func (s *Schema) UnmarshalJSON(data []byte) error {
-	return s.UnmarshalJSONRefFirst(data, &s.SchemaObject, &s.SpecExtensions)
-}
-
 type SchemaValidation struct {
 	// numbers
-	MultipleOf       *float64 `json:"multipleOf,omitempty"`
-	Maximum          *float64 `json:"maximum,omitempty"`
-	ExclusiveMaximum bool     `json:"exclusiveMaximum,omitempty"`
-	Minimum          *float64 `json:"minimum,omitempty"`
-	ExclusiveMinimum bool     `json:"exclusiveMinimum,omitempty"`
+	MultipleOf       *float64 `json:"multipleOf,omitzero"`
+	Maximum          *float64 `json:"maximum,omitzero"`
+	ExclusiveMaximum bool     `json:"exclusiveMaximum,omitzero"`
+	Minimum          *float64 `json:"minimum,omitzero"`
+	ExclusiveMinimum bool     `json:"exclusiveMinimum,omitzero"`
 
 	// string
-	MaxLength *uint64 `json:"maxLength,omitempty"`
-	MinLength *uint64 `json:"minLength,omitempty"`
-	Pattern   string  `json:"pattern,omitempty"`
+	MaxLength *uint64 `json:"maxLength,omitzero"`
+	MinLength *uint64 `json:"minLength,omitzero"`
+	Pattern   string  `json:"pattern,omitzero"`
 
 	// array
-	MaxItems    *uint64 `json:"maxItems,omitempty"`
-	MinItems    *uint64 `json:"minItems,omitempty"`
-	UniqueItems bool    `json:"uniqueItems,omitempty"`
+	MaxItems    *uint64 `json:"maxItems,omitzero"`
+	MinItems    *uint64 `json:"minItems,omitzero"`
+	UniqueItems bool    `json:"uniqueItems,omitzero"`
 
 	// object
-	MaxProperties *uint64  `json:"maxProperties,omitempty"`
-	MinProperties *uint64  `json:"minProperties,omitempty"`
-	Required      []string `json:"required,omitempty"`
+	MaxProperties *uint64  `json:"maxProperties,omitzero"`
+	MinProperties *uint64  `json:"minProperties,omitzero"`
+	Required      []string `json:"required,omitzero"`
 
 	// any
-	Enum []any `json:"enum,omitempty"`
+	Enum []any `json:"enum,omitzero"`
 }
 
 type SchemaObject struct {
-	Title string `json:"title,omitempty"`
+	Title string `json:"title,omitzero"`
 
-	Type   Type   `json:"type,omitempty"`
-	Format string `json:"format,omitempty"`
+	Type   Type   `json:"type,omitzero"`
+	Format string `json:"format,omitzero"`
 
-	Items                *Schema            `json:"items,omitempty"`
-	Properties           map[string]*Schema `json:"properties,omitempty"`
-	AdditionalProperties *SchemaOrBool      `json:"additionalProperties,omitempty"`
-	PropertyNames        *Schema            `json:"propertyNames,omitempty"`
+	Items                *Schema            `json:"items,omitzero"`
+	Properties           map[string]*Schema `json:"properties,omitzero"`
+	AdditionalProperties *SchemaOrBool      `json:"additionalProperties,omitzero"`
+	PropertyNames        *Schema            `json:"propertyNames,omitzero"`
 
 	SchemaValidation
 
-	AllOf []*Schema `json:"allOf,omitempty"`
-	AnyOf []*Schema `json:"anyOf,omitempty"`
-	OneOf []*Schema `json:"oneOf,omitempty"`
-	Not   *Schema   `json:"not,omitempty"`
+	AllOf []*Schema `json:"allOf,omitzero"`
+	AnyOf []*Schema `json:"anyOf,omitzero"`
+	OneOf []*Schema `json:"oneOf,omitzero"`
+	Not   *Schema   `json:"not,omitzero"`
 
-	Description string `json:"description,omitempty"`
+	Description string `json:"description,omitzero"`
 
-	Default any `json:"default,omitempty"`
+	Default any `json:"default,omitzero"`
 
-	Nullable      bool           `json:"nullable,omitempty"`
-	Discriminator *Discriminator `json:"discriminator,omitempty"`
-	ReadOnly      bool           `json:"readOnly,omitempty"`
-	WriteOnly     bool           `json:"writeOnly,omitempty"`
-	XML           *XML           `json:"xml,omitempty"`
-	ExternalDocs  *ExternalDoc   `json:"external_docs,omitempty"`
-	Example       any            `json:"example,omitempty"`
-	Deprecated    bool           `json:"deprecated,omitempty"`
+	Nullable      bool           `json:"nullable,omitzero"`
+	Discriminator *Discriminator `json:"discriminator,omitzero"`
+	ReadOnly      bool           `json:"readOnly,omitzero"`
+	WriteOnly     bool           `json:"writeOnly,omitzero"`
+	XML           *XML           `json:"xml,omitzero"`
+	ExternalDocs  *ExternalDoc   `json:"external_docs,omitzero"`
+	Example       any            `json:"example,omitzero"`
+	Deprecated    bool           `json:"deprecated,omitzero"`
 }
 
 type Discriminator struct {
 	PropertyName string            `json:"propertyName"`
-	Mapping      map[string]string `json:"mapping,omitempty"`
+	Mapping      map[string]string `json:"mapping,omitzero"`
 }
 
 type XML struct {
-	Name      string `json:"name,omitempty"`
-	Namespace string `json:"namespace,omitempty"`
-	Prefix    string `json:"prefix,omitempty"`
-	Attribute bool   `json:"attribute,omitempty"`
-	Wrapped   bool   `json:"wrapped,omitempty"`
+	Name      string `json:"name,omitzero"`
+	Namespace string `json:"namespace,omitzero"`
+	Prefix    string `json:"prefix,omitzero"`
+	Attribute bool   `json:"attribute,omitzero"`
+	Wrapped   bool   `json:"wrapped,omitzero"`
 }
 
 type Type string
@@ -296,7 +309,7 @@ func (s *SchemaOrBool) UnmarshalJSON(data []byte) error {
 
 func (s *SchemaOrBool) MarshalJSON() ([]byte, error) {
 	if s.Schema != nil {
-		return json.Marshal(s.Schema)
+		return json.Marshal(s.Schema, json.Deterministic(true))
 	}
 	if s.Schema == nil && !s.Allows {
 		return []byte("false"), nil

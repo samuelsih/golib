@@ -1,5 +1,11 @@
 package oas
 
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"maps"
+)
+
 func NewOperation(operationId string) *Operation {
 	op := &Operation{}
 	op.OperationId = operationId
@@ -26,27 +32,19 @@ func (op Operation) WithDesc(desc string) *Operation {
 	return &op
 }
 
-func (op Operation) MarshalJSON() ([]byte, error) {
-	return flattenMarshalJSON(op.OperationObject, op.SpecExtensions)
-}
-
-func (op *Operation) UnmarshalJSON(data []byte) error {
-	return flattenUnmarshalJSON(data, &op.OperationObject, &op.SpecExtensions)
-}
-
 type OperationObject struct {
-	Tags         []string     `json:"tags,omitempty"`
-	Summary      string       `json:"summary,omitempty"`
-	Description  string       `json:"description,omitempty"`
-	ExternalDocs *ExternalDoc `json:"externalDocs,omitempty"`
+	Tags         []string     `json:"tags,omitzero"`
+	Summary      string       `json:"summary,omitzero"`
+	Description  string       `json:"description,omitzero"`
+	ExternalDocs *ExternalDoc `json:"externalDocs,omitzero"`
 
 	OperationId string `json:"operationId"`
 	WithParameters
-	RequestBody *RequestBody `json:"requestBody,omitempty"`
+	RequestBody *RequestBody `json:"requestBody,omitzero"`
 	Responses   Responses    `json:"responses"`
 	WithCallbacks
 	WithSecurityRequirement
-	Deprecated bool `json:"deprecated,omitempty"`
+	Deprecated bool `json:"deprecated,omitzero"`
 	WithServers
 }
 
@@ -63,7 +61,7 @@ func (o *OperationObject) SetDefaultResponse(r *Response) {
 }
 
 type WithCallbacks struct {
-	Callbacks map[string]*Callback `json:"callbacks,omitempty"`
+	Callbacks map[string]*Callback `json:"callbacks,omitzero"`
 }
 
 func (o *WithCallbacks) AddCallback(name string, c *Callback) {
@@ -94,11 +92,51 @@ type Callback struct {
 }
 
 func (i Callback) MarshalJSON() ([]byte, error) {
-	return i.MarshalJSONRefFirst(i.CallbackObject, i.SpecExtensions)
+	if i.Ref != "" {
+		return json.Marshal(i.Reference)
+	}
+
+	members := make(map[string]any, len(i.CallbackObject)+len(i.SpecExtensions.Extensions))
+	for expression, pathItem := range i.CallbackObject {
+		members[string(expression)] = pathItem
+	}
+	maps.Copy(members, i.SpecExtensions.Extensions)
+	return json.Marshal(members, json.Deterministic(true))
 }
 
 func (i *Callback) UnmarshalJSON(data []byte) error {
-	return i.UnmarshalJSONRefFirst(data, &i.CallbackObject, &i.SpecExtensions)
+	var members map[string]jsontext.Value
+	if err := json.Unmarshal(data, &members); err != nil {
+		return err
+	}
+
+	i.Reference = Reference{}
+	i.CallbackObject = nil
+	i.SpecExtensions.Extensions = nil
+	if rawRef, ok := members["$ref"]; ok {
+		return json.Unmarshal(rawRef, &i.Ref)
+	}
+
+	for key, raw := range members {
+		if isExtension(key) {
+			var value any
+			if err := json.Unmarshal(raw, &value); err != nil {
+				return err
+			}
+			i.AddExtension(key, value)
+			continue
+		}
+
+		var pathItem *PathItem
+		if err := json.Unmarshal(raw, &pathItem); err != nil {
+			return err
+		}
+		if i.CallbackObject == nil {
+			i.CallbackObject = make(CallbackObject)
+		}
+		i.CallbackObject[RuntimeExpression(key)] = pathItem
+	}
+	return nil
 }
 
 type CallbackObject map[RuntimeExpression]*PathItem

@@ -37,7 +37,7 @@ func QueryParameter(name string, s *Schema, required bool) *Parameter {
 }
 
 type WithParameters struct {
-	Parameters []*Parameter `json:"parameters,omitempty"`
+	Parameters []*Parameter `json:"parameters,omitzero"`
 }
 
 func (object *WithParameters) AddParameter(p *Parameter) {
@@ -53,21 +53,34 @@ type Parameter struct {
 	SpecExtensions
 }
 
+func (p Parameter) MarshalJSON() ([]byte, error) {
+	return marshalReference(p.Reference, struct {
+		ParameterObject
+		Extensions map[string]any `json:",embed"`
+	}{p.ParameterObject, p.SpecExtensions.Extensions})
+}
+
+func (p *Parameter) UnmarshalJSON(data []byte) error {
+	var value struct {
+		ParameterObject
+		Extensions map[string]any `json:",embed"`
+	}
+	found, err := unmarshalReference(data, &p.Reference, &value)
+	if err != nil || found {
+		return err
+	}
+	p.ParameterObject = value.ParameterObject
+	p.SpecExtensions.Extensions = filterExtensions(value.Extensions)
+	return nil
+}
+
 func (p Parameter) WithDesc(desc string) *Parameter {
 	p.Description = desc
 	return &p
 }
 
-func (p Parameter) MarshalJSON() ([]byte, error) {
-	return p.MarshalJSONRefFirst(p.ParameterObject, p.SpecExtensions)
-}
-
-func (p *Parameter) UnmarshalJSON(data []byte) error {
-	return p.UnmarshalJSONRefFirst(data, &p.ParameterObject, &p.SpecExtensions)
-}
-
 type WithHeaders struct {
-	Headers map[string]*Header `json:"headers,omitempty"`
+	Headers map[string]*Header `json:"headers,omitzero"`
 }
 
 func (object *WithHeaders) AddHeader(name string, h *Header) {
@@ -93,11 +106,24 @@ type Header struct {
 }
 
 func (h Header) MarshalJSON() ([]byte, error) {
-	return h.MarshalJSONRefFirst(h.ParameterCommonObject, h.SpecExtensions)
+	return marshalReference(h.Reference, struct {
+		ParameterCommonObject
+		Extensions map[string]any `json:",embed"`
+	}{h.ParameterCommonObject, h.SpecExtensions.Extensions})
 }
 
 func (h *Header) UnmarshalJSON(data []byte) error {
-	return h.UnmarshalJSONRefFirst(data, &h.ParameterCommonObject, &h.SpecExtensions)
+	var value struct {
+		ParameterCommonObject
+		Extensions map[string]any `json:",embed"`
+	}
+	found, err := unmarshalReference(data, &h.Reference, &value)
+	if err != nil || found {
+		return err
+	}
+	h.ParameterCommonObject = value.ParameterCommonObject
+	h.SpecExtensions.Extensions = filterExtensions(value.Extensions)
+	return nil
 }
 
 type ParameterObject struct {
@@ -107,22 +133,22 @@ type ParameterObject struct {
 }
 
 type ParameterCommonObject struct {
-	Description     string `json:"description,omitempty"`
-	Required        bool   `json:"required,omitempty"`
-	Deprecated      bool   `json:"deprecated,omitempty"`
-	AllowEmptyValue bool   `json:"allowEmptyValue,omitempty"`
+	Description     string `json:"description,omitzero"`
+	Required        bool   `json:"required,omitzero"`
+	Deprecated      bool   `json:"deprecated,omitzero"`
+	AllowEmptyValue bool   `json:"allowEmptyValue,omitzero"`
 
-	Style         ParameterStyle `json:"style,omitempty"`
-	Explode       bool           `json:"explode,omitempty"`
-	AllowReserved bool           `json:"allowReserved,omitempty"`
+	Style         ParameterStyle `json:"style,omitzero"`
+	Explode       bool           `json:"explode,omitzero"`
+	AllowReserved bool           `json:"allowReserved,omitzero"`
 
 	WithContentOrSchema
-	Example any `json:"example,omitempty"`
+	Example any `json:"example,omitzero"`
 	WithExamples
 }
 
 type WithExamples struct {
-	Examples map[string]*Example `json:"examples,omitempty"`
+	Examples map[string]*Example `json:"examples,omitzero"`
 }
 
 func (o *WithExamples) AddExample(name string, e *Example) {
@@ -146,18 +172,31 @@ type Example struct {
 }
 
 func (e Example) MarshalJSON() ([]byte, error) {
-	return e.MarshalJSONRefFirst(e.ExampleObject, e.SpecExtensions)
+	return marshalReference(e.Reference, struct {
+		ExampleObject
+		Extensions map[string]any `json:",embed"`
+	}{e.ExampleObject, e.SpecExtensions.Extensions})
 }
 
 func (e *Example) UnmarshalJSON(data []byte) error {
-	return e.UnmarshalJSONRefFirst(data, &e.ExampleObject, &e.SpecExtensions)
+	var value struct {
+		ExampleObject
+		Extensions map[string]any `json:",embed"`
+	}
+	found, err := unmarshalReference(data, &e.Reference, &value)
+	if err != nil || found {
+		return err
+	}
+	e.ExampleObject = value.ExampleObject
+	e.SpecExtensions.Extensions = filterExtensions(value.Extensions)
+	return nil
 }
 
 type ExampleObject struct {
-	Summary       string `json:"summary,omitempty"`
-	Description   string `json:"description,omitempty"`
-	Value         any    `json:"value,omitempty"`
-	ExternalValue string `json:"externalValue,omitempty"`
+	Summary       string `json:"summary,omitzero"`
+	Description   string `json:"description,omitzero"`
+	Value         any    `json:"value,omitzero"`
+	ExternalValue string `json:"externalValue,omitzero"`
 }
 
 func NewRequestBody(desc string, required bool) *RequestBody {
@@ -174,16 +213,29 @@ type RequestBody struct {
 }
 
 func (r RequestBody) MarshalJSON() ([]byte, error) {
-	return r.MarshalJSONRefFirst(r.RequestBodyObject, r.SpecExtensions)
+	return marshalReference(r.Reference, struct {
+		RequestBodyObject
+		Extensions map[string]any `json:",embed"`
+	}{r.RequestBodyObject, r.SpecExtensions.Extensions})
 }
 
 func (r *RequestBody) UnmarshalJSON(data []byte) error {
-	return r.UnmarshalJSONRefFirst(data, &r.RequestBodyObject, &r.SpecExtensions)
+	var value struct {
+		RequestBodyObject
+		Extensions map[string]any `json:",embed"`
+	}
+	found, err := unmarshalReference(data, &r.Reference, &value)
+	if err != nil || found {
+		return err
+	}
+	r.RequestBodyObject = value.RequestBodyObject
+	r.SpecExtensions.Extensions = filterExtensions(value.Extensions)
+	return nil
 }
 
 type RequestBodyObject struct {
-	Description string `json:"description,omitempty"`
-	Required    bool   `json:"required,omitempty"`
+	Description string `json:"description,omitzero"`
+	Required    bool   `json:"required,omitzero"`
 	WithContent
 }
 

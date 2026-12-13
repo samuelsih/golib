@@ -1,8 +1,9 @@
 package oas
 
 import (
-	"encoding/json"
-	"fmt"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"maps"
 	"strconv"
 )
 
@@ -12,11 +13,58 @@ type Responses struct {
 }
 
 func (i Responses) MarshalJSON() ([]byte, error) {
-	return flattenMarshalJSON(i.ResponsesObject, i.SpecExtensions)
+	members := make(map[string]any, len(i.Responses)+len(i.SpecExtensions.Extensions)+1)
+	if i.Default != nil {
+		members["default"] = i.Default
+	}
+	for status, response := range i.Responses {
+		members[strconv.Itoa(status)] = response
+	}
+	maps.Copy(members, i.SpecExtensions.Extensions)
+	return json.Marshal(members, json.Deterministic(true))
 }
 
 func (i *Responses) UnmarshalJSON(data []byte) error {
-	return flattenUnmarshalJSON(data, &i.ResponsesObject, &i.SpecExtensions)
+	var members map[string]jsontext.Value
+	if err := json.Unmarshal(data, &members); err != nil {
+		return err
+	}
+
+	i.Default = nil
+	i.Responses = nil
+	i.SpecExtensions.Extensions = nil
+	for key, raw := range members {
+		if key == "default" {
+			var response *Response
+			if err := json.Unmarshal(raw, &response); err != nil {
+				return err
+			}
+			i.Default = response
+			continue
+		}
+		if isExtension(key) {
+			var value any
+			if err := json.Unmarshal(raw, &value); err != nil {
+				return err
+			}
+			i.AddExtension(key, value)
+			continue
+		}
+
+		status, err := strconv.Atoi(key)
+		if err != nil {
+			continue
+		}
+		var response *Response
+		if err := json.Unmarshal(raw, &response); err != nil {
+			return err
+		}
+		if i.Responses == nil {
+			i.Responses = make(map[int]*Response)
+		}
+		i.Responses[status] = response
+	}
+	return nil
 }
 
 type ResponsesObject struct {
@@ -41,36 +89,6 @@ func (o *ResponsesObject) AddResponse(statusCode int, r *Response) {
 	o.Responses[statusCode] = r
 }
 
-func (o ResponsesObject) MarshalJSON() ([]byte, error) {
-	responses := make(map[string]*Response)
-	if o.Default != nil {
-		responses["default"] = o.Default
-	}
-	for status := range o.Responses {
-		responses[fmt.Sprintf("%d", status)] = o.Responses[status]
-	}
-	return json.Marshal(responses)
-}
-
-func (o *ResponsesObject) UnmarshalJSON(data []byte) error {
-	responses := make(map[string]*Response)
-	err := json.Unmarshal(data, &responses)
-	if err != nil {
-		return err
-	}
-	for statusOrDefault := range responses {
-		if statusOrDefault == "default" {
-			o.Default = responses[statusOrDefault]
-		} else if status, err := strconv.ParseInt(statusOrDefault, 10, 10); err == nil {
-			if o.Responses == nil {
-				o.Responses = make(map[int]*Response)
-			}
-			o.Responses[int(status)] = responses[statusOrDefault]
-		}
-	}
-	return nil
-}
-
 func NewResponse(desc string) *Response {
 	resp := &Response{}
 	resp.Description = desc
@@ -84,11 +102,24 @@ type Response struct {
 }
 
 func (r Response) MarshalJSON() ([]byte, error) {
-	return r.MarshalJSONRefFirst(r.ResponseObject, r.SpecExtensions)
+	return marshalReference(r.Reference, struct {
+		ResponseObject
+		Extensions map[string]any `json:",embed"`
+	}{r.ResponseObject, r.SpecExtensions.Extensions})
 }
 
 func (r *Response) UnmarshalJSON(data []byte) error {
-	return r.UnmarshalJSONRefFirst(data, &r.ResponseObject, &r.SpecExtensions)
+	var value struct {
+		ResponseObject
+		Extensions map[string]any `json:",embed"`
+	}
+	found, err := unmarshalReference(data, &r.Reference, &value)
+	if err != nil || found {
+		return err
+	}
+	r.ResponseObject = value.ResponseObject
+	r.SpecExtensions.Extensions = filterExtensions(value.Extensions)
+	return nil
 }
 
 type ResponseObject struct {
@@ -99,7 +130,7 @@ type ResponseObject struct {
 }
 
 type WithLinks struct {
-	Links map[string]*Link `json:"links,omitempty"`
+	Links map[string]*Link `json:"links,omitzero"`
 }
 
 func (object *WithLinks) AddLink(name string, l *Link) {
@@ -125,20 +156,33 @@ type Link struct {
 }
 
 func (l Link) MarshalJSON() ([]byte, error) {
-	return l.MarshalJSONRefFirst(l.LinkObject, l.SpecExtensions)
+	return marshalReference(l.Reference, struct {
+		LinkObject
+		Extensions map[string]any `json:",embed"`
+	}{l.LinkObject, l.SpecExtensions.Extensions})
 }
 
 func (l *Link) UnmarshalJSON(data []byte) error {
-	return l.UnmarshalJSONRefFirst(data, &l.LinkObject, &l.SpecExtensions)
+	var value struct {
+		LinkObject
+		Extensions map[string]any `json:",embed"`
+	}
+	found, err := unmarshalReference(data, &l.Reference, &value)
+	if err != nil || found {
+		return err
+	}
+	l.LinkObject = value.LinkObject
+	l.SpecExtensions.Extensions = filterExtensions(value.Extensions)
+	return nil
 }
 
 type LinkObject struct {
-	OperationRef string                       `json:"operationRef,omitempty"`
-	OperationId  string                       `json:"operationId,omitempty"`
-	Parameters   map[string]RuntimeExpression `json:"parameters,omitempty"`
-	RequestBody  RuntimeExpression            `json:"requestBody,omitempty"`
-	Description  string                       `json:"description,omitempty"`
-	Server       *Server                      `json:"server,omitempty"`
+	OperationRef string                       `json:"operationRef,omitzero"`
+	OperationId  string                       `json:"operationId,omitzero"`
+	Parameters   map[string]RuntimeExpression `json:"parameters,omitzero"`
+	RequestBody  RuntimeExpression            `json:"requestBody,omitzero"`
+	Description  string                       `json:"description,omitzero"`
+	Server       *Server                      `json:"server,omitzero"`
 }
 
 func (o *LinkObject) AddParameter(name string, expr RuntimeExpression) {

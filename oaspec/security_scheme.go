@@ -1,7 +1,7 @@
 package oas
 
 type WithSecuritySchemes struct {
-	SecuritySchemes map[string]*SecurityScheme `json:"securitySchemes,omitempty"`
+	SecuritySchemes map[string]*SecurityScheme `json:"securitySchemes,omitzero"`
 }
 
 func (o *WithSecuritySchemes) AddSecurityScheme(name string, ss *SecurityScheme) {
@@ -15,7 +15,7 @@ func (o *WithSecuritySchemes) AddSecurityScheme(name string, ss *SecurityScheme)
 }
 
 type WithSecurityRequirement struct {
-	Security []*SecurityRequirement `json:"security,omitempty"`
+	Security []*SecurityRequirement `json:"security,omitzero"`
 }
 
 func (o *WithSecurityRequirement) AddSecurityRequirement(sr *SecurityRequirement) {
@@ -67,23 +67,15 @@ type SecurityScheme struct {
 	SpecExtensions
 }
 
-func (i SecurityScheme) MarshalJSON() ([]byte, error) {
-	return flattenMarshalJSON(i.SecuritySchemeObject, i.SpecExtensions)
-}
-
-func (i *SecurityScheme) UnmarshalJSON(data []byte) error {
-	return flattenUnmarshalJSON(data, &i.SecuritySchemeObject, &i.SpecExtensions)
-}
-
 type SecuritySchemeObject struct {
 	Type             SecurityType `json:"type"`
-	Description      string       `json:"description,omitempty"`
-	Name             string       `json:"name,omitempty"`
-	In               Position     `json:"in,omitempty"`
-	Scheme           string       `json:"scheme,omitempty"`
-	BearerFormat     string       `json:"bearerFormat,omitempty"`
-	Flows            *OAuthFlows  `json:"flows,omitempty"`
-	OpenIdConnectUrl string       `json:"openIdConnectUrl,omitempty"`
+	Description      string       `json:"description,omitzero"`
+	Name             string       `json:"name,omitzero"`
+	In               Position     `json:"in,omitzero"`
+	Scheme           string       `json:"scheme,omitzero"`
+	BearerFormat     string       `json:"bearerFormat,omitzero"`
+	Flows            *OAuthFlows  `json:"flows,omitzero"`
+	OpenIdConnectUrl string       `json:"openIdConnectUrl,omitzero"`
 }
 
 type SecurityType string
@@ -100,19 +92,11 @@ type OAuthFlows struct {
 	SpecExtensions
 }
 
-func (i OAuthFlows) MarshalJSON() ([]byte, error) {
-	return flattenMarshalJSON(i.OAuthFlowsObject, i.SpecExtensions)
-}
-
-func (i *OAuthFlows) UnmarshalJSON(data []byte) error {
-	return flattenUnmarshalJSON(data, &i.OAuthFlowsObject, &i.SpecExtensions)
-}
-
 type OAuthFlowsObject struct {
-	Implicit          *OAuthFlow `json:"implicit,omitempty"`
-	Password          *OAuthFlow `json:"password,omitempty"`
-	ClientCredentials *OAuthFlow `json:"clientCredentials,omitempty"`
-	AuthorizationCode *OAuthFlow `json:"authorizationCode,omitempty"`
+	Implicit          *OAuthFlow `json:"implicit,omitzero"`
+	Password          *OAuthFlow `json:"password,omitzero"`
+	ClientCredentials *OAuthFlow `json:"clientCredentials,omitzero"`
+	AuthorizationCode *OAuthFlow `json:"authorizationCode,omitzero"`
 }
 
 func NewOAuthFlow(authorizationURL string, tokenURL string, refreshURL string, scopes map[string]string) *OAuthFlow {
@@ -129,17 +113,9 @@ type OAuthFlow struct {
 	SpecExtensions
 }
 
-func (i OAuthFlow) MarshalJSON() ([]byte, error) {
-	return flattenMarshalJSON(i.OAuthFlowObject, i.SpecExtensions)
-}
-
-func (i *OAuthFlow) UnmarshalJSON(data []byte) error {
-	return flattenUnmarshalJSON(data, &i.OAuthFlowObject, &i.SpecExtensions)
-}
-
 type OAuthFlowObject struct {
 	AuthorizationURL string            `json:"authorizationUrl"`
 	TokenURL         string            `json:"tokenUrl"`
-	RefreshURL       string            `json:"refreshUrl,omitempty"`
+	RefreshURL       string            `json:"refreshUrl,omitzero"`
 	Scopes           map[string]string `json:"scopes"`
 }

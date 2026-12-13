@@ -12,18 +12,14 @@ type OpenAPI struct {
 	SpecExtensions
 }
 
-func (i OpenAPI) MarshalJSON() ([]byte, error) {
-	return flattenMarshalJSON(i.OpenAPIObject, i.SpecExtensions)
-}
-
-func (i *OpenAPI) UnmarshalJSON(data []byte) error {
-	return flattenUnmarshalJSON(data, &i.OpenAPIObject, &i.SpecExtensions)
+func (o *OpenAPI) AddOperation(method HttpMethod, path string, op *Operation) {
+	o.Paths.AddOperation(method, path, op)
 }
 
 type OpenAPIObject struct {
 	OpenAPI string `json:"openapi"`
 	Info    `json:"info"`
-	Paths   `json:"paths"`
+	Paths   Paths `json:"paths"`
 	WithServers
 	WithSecurityRequirement
 	WithTags

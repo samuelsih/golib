@@ -8,6 +8,6 @@ func NewExternalDoc(url string, desc string) *ExternalDoc {
 }
 
 type ExternalDoc struct {
-	Description string `json:"description,omitempty"`
-	URL         string `json:"url,omitempty"`
+	Description string `json:"description,omitzero"`
+	URL         string `json:"url,omitzero"`
 }

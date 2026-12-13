@@ -1,7 +1,7 @@
 package oas
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"strings"
 )
@@ -11,20 +11,12 @@ type Components struct {
 	SpecExtensions
 }
 
-func (i Components) MarshalJSON() ([]byte, error) {
-	return flattenMarshalJSON(i.ComponentsObject, i.SpecExtensions)
-}
-
-func (i *Components) UnmarshalJSON(data []byte) error {
-	return flattenUnmarshalJSON(data, &i.ComponentsObject, &i.SpecExtensions)
-}
-
 type ComponentsObject struct {
-	Schemas    map[string]*Schema    `json:"schemas,omitempty"`
-	Responses  map[string]*Response  `json:"responses,omitempty"`
-	Parameters map[string]*Parameter `json:"parameters,omitempty"`
+	Schemas    map[string]*Schema    `json:"schemas,omitzero"`
+	Responses  map[string]*Response  `json:"responses,omitzero"`
+	Parameters map[string]*Parameter `json:"parameters,omitzero"`
 	WithExamples
-	RequestBodies map[string]*RequestBody `json:"requestBodies,omitempty"`
+	RequestBodies map[string]*RequestBody `json:"requestBodies,omitzero"`
 	WithHeaders
 	WithSecuritySchemes
 	WithLinks
@@ -83,7 +75,7 @@ func (object *ComponentsObject) RefResponse(id string) *Response {
 		return nil
 	}
 	s := &Response{}
-	s.Refer = NewComponentRefer("responses", id)
+	s.Ref = NewComponentRefer("responses", id).RefString()
 	return s
 }
 
@@ -92,7 +84,7 @@ func (object *ComponentsObject) RefParameter(id string) *Parameter {
 		return nil
 	}
 	s := &Parameter{}
-	s.Refer = NewComponentRefer("parameters", id)
+	s.Ref = NewComponentRefer("parameters", id).RefString()
 	return s
 }
 
@@ -101,7 +93,7 @@ func (object *ComponentsObject) RefExample(id string) *Example {
 		return nil
 	}
 	s := &Example{}
-	s.Refer = NewComponentRefer("examples", id)
+	s.Ref = NewComponentRefer("examples", id).RefString()
 	return s
 }
 
@@ -110,7 +102,7 @@ func (object *ComponentsObject) RefRequestBody(id string) *RequestBody {
 		return nil
 	}
 	s := &RequestBody{}
-	s.Refer = NewComponentRefer("requestBodies", id)
+	s.Ref = NewComponentRefer("requestBodies", id).RefString()
 	return s
 }
 
@@ -119,7 +111,7 @@ func (object *ComponentsObject) RefHeader(id string) *Header {
 		return nil
 	}
 	s := &Header{}
-	s.Refer = NewComponentRefer("headers", id)
+	s.Ref = NewComponentRefer("headers", id).RefString()
 	return s
 }
 
@@ -128,7 +120,7 @@ func (object *ComponentsObject) RefLink(id string) *Link {
 		return nil
 	}
 	s := &Link{}
-	s.Refer = NewComponentRefer("links", id)
+	s.Ref = NewComponentRefer("links", id).RefString()
 	return s
 }
 
@@ -137,7 +129,7 @@ func (object *ComponentsObject) RefCallback(id string) *Callback {
 		return nil
 	}
 	s := &Callback{}
-	s.Refer = NewComponentRefer("callbacks", id)
+	s.Ref = NewComponentRefer("callbacks", id).RefString()
 	return s
 }
 
@@ -157,11 +149,33 @@ func (object *ComponentsObject) RequireSecurity(id string, scopes ...string) Sec
 }
 
 type Reference struct {
-	Refer Refer
+	Ref string `json:"$ref,omitzero"`
 }
 
 type Refer interface {
 	RefString() string
+}
+
+func marshalReference(ref Reference, value any) ([]byte, error) {
+	if ref.Ref != "" {
+		return json.Marshal(ref)
+	}
+	return json.Marshal(value, json.Deterministic(true))
+}
+
+func unmarshalReference(data []byte, ref *Reference, value any) (bool, error) {
+	var probe struct {
+		Ref string `json:"$ref"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return false, err
+	}
+	if probe.Ref != "" {
+		ref.Ref = probe.Ref
+		return true, nil
+	}
+	ref.Ref = ""
+	return false, json.Unmarshal(data, value)
 }
 
 func NewComponentRefer(group string, id string) *ComponentRefer {
@@ -194,35 +208,9 @@ func (ref ComponentRefer) RefString() string {
 }
 
 type StringRefer struct {
-	Ref string `json:"$ref,omitempty"`
+	Ref string `json:"$ref,omitzero"`
 }
 
 func (ref StringRefer) RefString() string {
 	return ref.Ref
-}
-
-func (ref Reference) MarshalJSONRefFirst(values ...any) ([]byte, error) {
-	if ref.Refer != nil {
-		return json.Marshal(&StringRefer{
-			Ref: ref.Refer.RefString(),
-		})
-	}
-	return flattenMarshalJSON(values...)
-}
-
-func (ref *Reference) UnmarshalJSONRefFirst(data []byte, values ...any) error {
-	r := &StringRefer{}
-	if err := json.Unmarshal(data, r); err != nil {
-		return err
-	}
-	if r.Ref != "" {
-		componentRefer := ParseComponentRefer(r.Ref)
-		if componentRefer != nil {
-			ref.Refer = componentRefer
-			return nil
-		}
-		ref.Refer = r
-		return nil
-	}
-	return flattenUnmarshalJSON(data, values...)
 }

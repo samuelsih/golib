@@ -1,7 +1,7 @@
 package oas
 
 type WithTags struct {
-	Tags []*Tag `json:"tags,omitempty"`
+	Tags []*Tag `json:"tags,omitzero"`
 }
 
 func (o *WithTags) AddTag(t *Tag) {
@@ -20,16 +20,8 @@ type Tag struct {
 	SpecExtensions
 }
 
-func (i Tag) MarshalJSON() ([]byte, error) {
-	return flattenMarshalJSON(i.TagObject, i.SpecExtensions)
-}
-
-func (i *Tag) UnmarshalJSON(data []byte) error {
-	return flattenUnmarshalJSON(data, &i.TagObject, &i.SpecExtensions)
-}
-
 type TagObject struct {
 	Name         string       `json:"name"`
-	Description  string       `json:"description,omitempty"`
-	ExternalDocs *ExternalDoc `json:"externalDocs,omitempty"`
+	Description  string       `json:"description,omitzero"`
+	ExternalDocs *ExternalDoc `json:"externalDocs,omitzero"`
 }

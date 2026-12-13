@@ -1,7 +1,7 @@
 package oas
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"reflect"
 	"testing"
 
@@ -31,7 +31,7 @@ func (g *group) Run(t *testing.T) {
 	for i := range g.list {
 		item := g.list[i]
 		t.Run(item.desc, func(t *testing.T) {
-			data, errForMarshal := json.Marshal(item.value)
+			data, errForMarshal := json.Marshal(item.value, json.Deterministic(true))
 			assert.Nil(t, errForMarshal)
 			assert.Equal(t, item.result, string(data))
 

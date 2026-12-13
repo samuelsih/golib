@@ -1,7 +1,8 @@
 package oas
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 )
@@ -87,7 +88,7 @@ func ExampleOpenAPI() {
 		openapi.AddOperation(POST, "/pets", op)
 	}
 
-	data, _ := json.MarshalIndent(openapi, "\t", "\t")
+	data, _ := json.Marshal(openapi, json.Deterministic(true), jsontext.WithIndentPrefix("\t"), jsontext.WithIndent("\t"))
 	fmt.Println(string(data))
 	/* Output:
 	{

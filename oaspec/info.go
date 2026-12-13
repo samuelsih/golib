@@ -5,20 +5,12 @@ type Info struct {
 	SpecExtensions
 }
 
-func (i Info) MarshalJSON() ([]byte, error) {
-	return flattenMarshalJSON(i.InfoObject, i.SpecExtensions)
-}
-
-func (i *Info) UnmarshalJSON(data []byte) error {
-	return flattenUnmarshalJSON(data, &i.InfoObject, &i.SpecExtensions)
-}
-
 type InfoObject struct {
 	Title          string `json:"title"`
-	Description    string `json:"description,omitempty"`
-	TermsOfService string `json:"termsOfService,omitempty"`
-	*Contact       `json:"contact,omitempty"`
-	*License       `json:"license,omitempty"`
+	Description    string `json:"description,omitzero"`
+	TermsOfService string `json:"termsOfService,omitzero"`
+	*Contact       `json:"contact,omitzero"`
+	*License       `json:"license,omitzero"`
 	Version        string `json:"version"`
 }
 
@@ -27,18 +19,10 @@ type Contact struct {
 	SpecExtensions
 }
 
-func (i Contact) MarshalJSON() ([]byte, error) {
-	return flattenMarshalJSON(i.ContactObject, i.SpecExtensions)
-}
-
-func (i *Contact) UnmarshalJSON(data []byte) error {
-	return flattenUnmarshalJSON(data, &i.ContactObject, &i.SpecExtensions)
-}
-
 type ContactObject struct {
-	Name  string `json:"name,omitempty"`
-	URL   string `json:"url,omitempty"`
-	Email string `json:"email,omitempty"`
+	Name  string `json:"name,omitzero"`
+	URL   string `json:"url,omitzero"`
+	Email string `json:"email,omitzero"`
 }
 
 type License struct {
@@ -46,15 +30,7 @@ type License struct {
 	SpecExtensions
 }
 
-func (i License) MarshalJSON() ([]byte, error) {
-	return flattenMarshalJSON(i.LicenseObject, i.SpecExtensions)
-}
-
-func (i *License) UnmarshalJSON(data []byte) error {
-	return flattenUnmarshalJSON(data, &i.LicenseObject, &i.SpecExtensions)
-}
-
 type LicenseObject struct {
 	Name string `json:"name"`
-	URL  string `json:"url,omitempty"`
+	URL  string `json:"url,omitzero"`
 }

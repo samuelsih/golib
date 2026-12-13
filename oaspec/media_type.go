@@ -1,7 +1,7 @@
 package oas
 
 type WithContentOrSchema struct {
-	Schema *Schema `json:"schema,omitempty"`
+	Schema *Schema `json:"schema,omitzero"`
 	WithContent
 }
 
@@ -16,7 +16,7 @@ func (o *WithContentOrSchema) AddContent(contentType string, mt *MediaType) {
 }
 
 type WithContent struct {
-	Content map[string]*MediaType `json:"content,omitempty"`
+	Content map[string]*MediaType `json:"content,omitzero"`
 }
 
 func (o *WithContent) AddContent(contentType string, mt *MediaType) {
@@ -40,23 +40,15 @@ type MediaType struct {
 	SpecExtensions
 }
 
-func (i MediaType) MarshalJSON() ([]byte, error) {
-	return flattenMarshalJSON(i.MediaTypeObject, i.SpecExtensions)
-}
-
-func (i *MediaType) UnmarshalJSON(data []byte) error {
-	return flattenUnmarshalJSON(data, &i.MediaTypeObject, &i.SpecExtensions)
-}
-
 type MediaTypeObject struct {
-	Schema  *Schema `json:"schema,omitempty"`
-	Example any     `json:"example,omitempty"`
+	Schema  *Schema `json:"schema,omitzero"`
+	Example any     `json:"example,omitzero"`
 	WithExamples
 	WithEncoding
 }
 
 type WithEncoding struct {
-	Encoding map[string]*Encoding `json:"encoding,omitempty"`
+	Encoding map[string]*Encoding `json:"encoding,omitzero"`
 }
 
 func (o *WithEncoding) AddEncoding(name string, e *Encoding) {
@@ -78,18 +70,10 @@ type Encoding struct {
 	SpecExtensions
 }
 
-func (i Encoding) MarshalJSON() ([]byte, error) {
-	return flattenMarshalJSON(i.EncodingObject, i.SpecExtensions)
-}
-
-func (i *Encoding) UnmarshalJSON(data []byte) error {
-	return flattenUnmarshalJSON(data, &i.EncodingObject, &i.SpecExtensions)
-}
-
 type EncodingObject struct {
-	ContentType string `json:"contentType,omitempty"`
+	ContentType string `json:"contentType,omitzero"`
 	WithHeaders
-	Style         ParameterStyle `json:"style,omitempty"`
-	Explode       bool           `json:"explode,omitempty"`
-	AllowReserved bool           `json:"allowReserved,omitempty"`
+	Style         ParameterStyle `json:"style,omitzero"`
+	Explode       bool           `json:"explode,omitzero"`
+	AllowReserved bool           `json:"allowReserved,omitzero"`
 }

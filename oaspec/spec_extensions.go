@@ -1,16 +1,15 @@
 package oas
 
 import (
-	"encoding/json"
 	"strings"
 )
 
 type SpecExtensions struct {
-	Extensions map[string]any
+	Extensions map[string]any `json:",embed"`
 }
 
 func (v *SpecExtensions) AddExtension(key string, value any) {
-	if value == nil {
+	if value == nil || !isExtension(key) {
 		return
 	}
 	if v.Extensions == nil {
@@ -19,28 +18,22 @@ func (v *SpecExtensions) AddExtension(key string, value any) {
 	v.Extensions[key] = value
 }
 
-func (v SpecExtensions) MarshalJSON() ([]byte, error) {
-	values := make(map[string]any)
-	for k := range v.Extensions {
-		if strings.HasPrefix(strings.ToLower(k), "x-") {
-			values[k] = v.Extensions[k]
-		}
-	}
-	return json.Marshal(values)
+func isExtension(key string) bool {
+	return strings.HasPrefix(strings.ToLower(key), "x-")
 }
 
-func (v *SpecExtensions) UnmarshalJSON(data []byte) error {
-	var d map[string]any
-	if err := json.Unmarshal(data, &d); err != nil {
-		return err
+func filterExtensions(values map[string]any) map[string]any {
+	if len(values) == 0 {
+		return nil
 	}
-	for k := range d {
-		if strings.HasPrefix(strings.ToLower(k), "x-") {
-			if v.Extensions == nil {
-				v.Extensions = map[string]any{}
-			}
-			v.Extensions[k] = d[k]
+	extensions := make(map[string]any, len(values))
+	for key, value := range values {
+		if isExtension(key) {
+			extensions[key] = value
 		}
 	}
-	return nil
+	if len(extensions) == 0 {
+		return nil
+	}
+	return extensions
 }

@@ -7,7 +7,7 @@ func NewServer(url string) *Server {
 }
 
 type WithServers struct {
-	Servers []*Server `json:"servers,omitempty"`
+	Servers []*Server `json:"servers,omitzero"`
 }
 
 func (o *WithServers) AddServer(s *Server) {
@@ -22,18 +22,10 @@ type Server struct {
 	SpecExtensions
 }
 
-func (i Server) MarshalJSON() ([]byte, error) {
-	return flattenMarshalJSON(i.ServerObject, i.SpecExtensions)
-}
-
-func (i *Server) UnmarshalJSON(data []byte) error {
-	return flattenUnmarshalJSON(data, &i.ServerObject, &i.SpecExtensions)
-}
-
 type ServerObject struct {
 	URL         string                     `json:"url"`
-	Description string                     `json:"description,omitempty"`
-	Variables   map[string]*ServerVariable `json:"variables,omitempty"`
+	Description string                     `json:"description,omitzero"`
+	Variables   map[string]*ServerVariable `json:"variables,omitzero"`
 }
 
 func (o *ServerObject) AddVariable(key string, v *ServerVariable) {
@@ -55,16 +47,8 @@ type ServerVariable struct {
 	SpecExtensions
 }
 
-func (i ServerVariable) MarshalJSON() ([]byte, error) {
-	return flattenMarshalJSON(i.ServerVariableObject, i.SpecExtensions)
-}
-
-func (i *ServerVariable) UnmarshalJSON(data []byte) error {
-	return flattenUnmarshalJSON(data, &i.ServerVariableObject, &i.SpecExtensions)
-}
-
 type ServerVariableObject struct {
 	Default     string   `json:"default"`
-	Enum        []string `json:"enum,omitempty"`
-	Description string   `json:"description,omitempty"`
+	Enum        []string `json:"enum,omitzero"`
+	Description string   `json:"description,omitzero"`
 }
