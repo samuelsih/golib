@@ -13,7 +13,7 @@ import (
 	"github.com/guregu/null/v6"
 	"github.com/samuelsih/golib/httpx"
 	"github.com/samuelsih/golib/httpx/pbd"
-	"github.com/samuelsih/golib/oas/scalar"
+	"github.com/samuelsih/golib/oas/redoc"
 	"github.com/samuelsih/golib/reflectx"
 )
 
@@ -100,14 +100,14 @@ func (r *Router) OpenAPIDoc() (OpenAPI, error) {
 	return doc, nil
 }
 
-// ServeOpenAPIDoc serves the OpenAPI document and a Scalar API reference at path.
+// ServeOpenAPIDoc serves the OpenAPI document and a Redoc API reference at path.
 func (r *Router) ServeOpenAPIDoc(path string) error {
 	if !strings.HasPrefix(path, "/") {
 		return fmt.Errorf("oas: OpenAPI docs path %q must start with /", path)
 	}
 
 	base := urlpath.Clean(path)
-	scriptPath := urlpath.Join(base, "scalar", "standalone.js")
+	scriptPath := urlpath.Join(base, "redoc", "standalone.js")
 	specPath := urlpath.Join(base, "openapi.json")
 
 	uiPath := base
@@ -119,14 +119,14 @@ func (r *Router) ServeOpenAPIDoc(path string) error {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 
-		return scalar.WritePage(w, scriptPath, specPath)
+		return redoc.WritePage(w, scriptPath, specPath)
 	})
 
 	r.r.Get(scriptPath, func(w http.ResponseWriter, _ *http.Request) error {
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 
-		_, err := scalar.WriteScript(w)
+		_, err := redoc.WriteScript(w)
 		return err
 	})
 
