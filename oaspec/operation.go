@@ -4,6 +4,8 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"maps"
+
+	"github.com/guregu/null/v6"
 )
 
 func NewOperation(operationId string) *Operation {
@@ -33,15 +35,15 @@ func (op Operation) WithDesc(desc string) *Operation {
 }
 
 type OperationObject struct {
-	Tags         []string     `json:"tags,omitzero"`
-	Summary      string       `json:"summary,omitzero"`
-	Description  string       `json:"description,omitzero"`
-	ExternalDocs *ExternalDoc `json:"externalDocs,omitzero"`
+	Tags         []string                `json:"tags,omitzero"`
+	Summary      string                  `json:"summary,omitzero"`
+	Description  string                  `json:"description,omitzero"`
+	ExternalDocs null.Value[ExternalDoc] `json:"externalDocs,omitzero"`
 
 	OperationId string `json:"operationId"`
 	WithParameters
-	RequestBody *RequestBody `json:"requestBody,omitzero"`
-	Responses   Responses    `json:"responses"`
+	RequestBody null.Value[RequestBody] `json:"requestBody,omitzero"`
+	Responses   Responses               `json:"responses"`
 	WithCallbacks
 	WithSecurityRequirement
 	Deprecated bool `json:"deprecated,omitzero"`
@@ -49,7 +51,7 @@ type OperationObject struct {
 }
 
 func (o *OperationObject) SetRequestBody(rb *RequestBody) {
-	o.RequestBody = rb
+	o.RequestBody = null.ValueFromPtr(rb)
 }
 
 func (o *OperationObject) AddResponse(statusCode int, r *Response) {

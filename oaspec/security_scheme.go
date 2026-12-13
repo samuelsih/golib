@@ -1,5 +1,9 @@
 package oas
 
+import (
+	"github.com/guregu/null/v6"
+)
+
 type WithSecuritySchemes struct {
 	SecuritySchemes map[string]*SecurityScheme `json:"securitySchemes,omitzero"`
 }
@@ -49,9 +53,9 @@ func NewHTTPSecurityScheme(scheme string, bearerFormat string) *SecurityScheme {
 func NewOAuth2SecurityScheme(oauthFlowsObject OAuthFlowsObject) *SecurityScheme {
 	return &SecurityScheme{
 		Type: SecurityTypeOAuth2,
-		Flows: &OAuthFlows{
+		Flows: null.ValueFrom(OAuthFlows{
 			OAuthFlowsObject: oauthFlowsObject,
-		},
+		}),
 	}
 }
 
@@ -68,14 +72,14 @@ type SecurityScheme struct {
 }
 
 type SecuritySchemeObject struct {
-	Type             SecurityType `json:"type"`
-	Description      string       `json:"description,omitzero"`
-	Name             string       `json:"name,omitzero"`
-	In               Position     `json:"in,omitzero"`
-	Scheme           string       `json:"scheme,omitzero"`
-	BearerFormat     string       `json:"bearerFormat,omitzero"`
-	Flows            *OAuthFlows  `json:"flows,omitzero"`
-	OpenIdConnectUrl string       `json:"openIdConnectUrl,omitzero"`
+	Type             SecurityType           `json:"type"`
+	Description      string                 `json:"description,omitzero"`
+	Name             string                 `json:"name,omitzero"`
+	In               Position               `json:"in,omitzero"`
+	Scheme           string                 `json:"scheme,omitzero"`
+	BearerFormat     string                 `json:"bearerFormat,omitzero"`
+	Flows            null.Value[OAuthFlows] `json:"flows,omitzero"`
+	OpenIdConnectUrl string                 `json:"openIdConnectUrl,omitzero"`
 }
 
 type SecurityType string
@@ -93,19 +97,10 @@ type OAuthFlows struct {
 }
 
 type OAuthFlowsObject struct {
-	Implicit          *OAuthFlow `json:"implicit,omitzero"`
-	Password          *OAuthFlow `json:"password,omitzero"`
-	ClientCredentials *OAuthFlow `json:"clientCredentials,omitzero"`
-	AuthorizationCode *OAuthFlow `json:"authorizationCode,omitzero"`
-}
-
-func NewOAuthFlow(authorizationURL string, tokenURL string, refreshURL string, scopes map[string]string) *OAuthFlow {
-	return &OAuthFlow{
-		AuthorizationURL: authorizationURL,
-		TokenURL:         tokenURL,
-		RefreshURL:       refreshURL,
-		Scopes:           scopes,
-	}
+	Implicit          null.Value[OAuthFlow] `json:"implicit,omitzero"`
+	Password          null.Value[OAuthFlow] `json:"password,omitzero"`
+	ClientCredentials null.Value[OAuthFlow] `json:"clientCredentials,omitzero"`
+	AuthorizationCode null.Value[OAuthFlow] `json:"authorizationCode,omitzero"`
 }
 
 type OAuthFlow struct {

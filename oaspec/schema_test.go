@@ -3,11 +3,9 @@ package oas
 import (
 	"regexp"
 	"testing"
-)
 
-func pointerTo[T any](v T) *T {
-	return &v
-}
+	"github.com/guregu/null/v6"
+)
 
 func TestSchema(t *testing.T) {
 	g := NewCaseGroup("Schema")
@@ -68,22 +66,22 @@ func TestSchema(t *testing.T) {
 	g.It("not", `{"not":{"type":"string"}}`, Not(String()))
 
 	validation := &SchemaValidation{
-		MultipleOf:       pointerTo(2.0),
-		Maximum:          pointerTo(10.0),
+		MultipleOf:       null.FloatFrom(2.0),
+		Maximum:          null.FloatFrom(10.0),
 		ExclusiveMaximum: true,
-		Minimum:          pointerTo(1.0),
+		Minimum:          null.FloatFrom(1.0),
 		ExclusiveMinimum: true,
 
-		MaxLength: pointerTo(uint64(10)),
-		MinLength: pointerTo(uint64(0)),
+		MaxLength: null.ValueFrom(uint64(10)),
+		MinLength: null.ValueFrom(uint64(0)),
 		Pattern:   regexp.MustCompile("/+d/").String(),
 
-		MaxItems:    pointerTo(uint64(10)),
-		MinItems:    pointerTo(uint64(1)),
+		MaxItems:    null.ValueFrom(uint64(10)),
+		MinItems:    null.ValueFrom(uint64(1)),
 		UniqueItems: true,
 
-		MaxProperties: pointerTo(uint64(10)),
-		MinProperties: pointerTo(uint64(1)),
+		MaxProperties: null.ValueFrom(uint64(10)),
+		MinProperties: null.ValueFrom(uint64(1)),
 		Required:      []string{"key"},
 
 		Enum: []any{"1", "2", "3"},
@@ -111,6 +109,12 @@ func TestSchema(t *testing.T) {
 		"with array validation",
 		`{"type":"array","items":{"type":"string"},"maxItems":10,"minItems":1,"uniqueItems":true,"enum":["1","2","3"]}`,
 		ItemsOf(String()).WithValidation(validation),
+	)
+
+	g.It(
+		"zero value constraint",
+		`{"type":"array","items":{"type":"string"},"maxItems":0}`,
+		ItemsOf(String()).WithValidation(&SchemaValidation{MaxItems: null.ValueFrom(uint64(0))}),
 	)
 
 	g.It("object",

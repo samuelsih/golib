@@ -2,6 +2,8 @@ package oas
 
 import (
 	"testing"
+
+	"github.com/guregu/null/v6"
 )
 
 func TestSecurityScheme(t *testing.T) {
@@ -31,15 +33,15 @@ func TestSecurityScheme(t *testing.T) {
 
 	g.It("with open id connect", `{"type":"oauth2","flows":{"implicit":{"authorizationUrl":"https://example.com/api/oauth","tokenUrl":"https://example.com/api/oauth/token_token","refreshUrl":"https://example.com/api/oauth/reflesh_token","scopes":{"read:pets":"read your pets","write:pets":"modify pets in your account"}}}}`, func() *SecurityScheme {
 		server := NewOAuth2SecurityScheme(OAuthFlowsObject{
-			Implicit: NewOAuthFlow(
-				"https://example.com/api/oauth",
-				"https://example.com/api/oauth/token_token",
-				"https://example.com/api/oauth/reflesh_token",
-				map[string]string{
+			Implicit: null.ValueFrom(OAuthFlow{
+				AuthorizationURL: "https://example.com/api/oauth",
+				TokenURL:         "https://example.com/api/oauth/token_token",
+				RefreshURL:       "https://example.com/api/oauth/reflesh_token",
+				Scopes: map[string]string{
 					"write:pets": "modify pets in your account",
 					"read:pets":  "read your pets",
 				},
-			),
+			}),
 		})
 		return server
 	}())

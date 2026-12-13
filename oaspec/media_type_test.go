@@ -9,9 +9,7 @@ func TestMediaType(t *testing.T) {
 
 	g.It("empty", `{}`, MediaType{})
 
-	g.It("with schema", `{"schema":{"type":"string"}}`, MediaType{
-		Schema: String(),
-	})
+	g.It("with schema", `{"schema":{"type":"string"}}`, NewMediaTypeWithSchema(String()))
 
 	g.It("with schema and example", `{"schema":{"type":"string"},"example":"some string","examples":{"some":{"value":"string","externalValue":"string"}}}`, func() *MediaType {
 		m := NewMediaTypeWithSchema(String())
@@ -29,7 +27,7 @@ func TestMediaType(t *testing.T) {
 	g.It("with encoding", `{"schema":{"type":"string"},"encoding":{"utf-8":{"contentType":"application/json","style":"simple"}}}`, func() *MediaType {
 		m := NewMediaTypeWithSchema(String())
 
-		e := NewEncoding()
+		e := &Encoding{}
 		e.ContentType = "application/json"
 		e.Style = ParameterStyleSimple
 

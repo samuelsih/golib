@@ -5,6 +5,10 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
+	"net/url"
+	"testing"
+
+	"github.com/guregu/null/v6"
 )
 
 func ExampleOpenAPI() {
@@ -12,9 +16,9 @@ func ExampleOpenAPI() {
 
 	openapi.Version = "1.0.0"
 	openapi.Title = "Swagger Petstore"
-	openapi.License = &License{
+	openapi.License = null.ValueFrom(License{
 		Name: "MIT",
-	}
+	})
 
 	openapi.AddTag(nil)
 	openapi.AddTag(NewTag("pets"))
@@ -238,4 +242,27 @@ func ExampleOpenAPI() {
 		}
 	}
 	*/
+}
+
+func TestExternalDoc(t *testing.T) {
+	g := NewCaseGroup("ExternalDoc")
+
+	g.It("empty", `{}`, ExternalDoc{})
+
+	g.It("with url", `{"url":"https://google.com"}`, ExternalDoc{
+		URL: (&url.URL{
+			Scheme: "https",
+			Host:   "google.com",
+		}).String(),
+	})
+
+	g.It("with url and description", `{"description":"google","url":"https://google.com"}`, ExternalDoc{
+		URL: (&url.URL{
+			Scheme: "https",
+			Host:   "google.com",
+		}).String(),
+		Description: "google",
+	})
+
+	g.Run(t)
 }

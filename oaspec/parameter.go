@@ -1,11 +1,15 @@
 package oas
 
+import (
+	"github.com/guregu/null/v6"
+)
+
 func CookieParameter(name string, s *Schema, required bool) *Parameter {
 	p := &Parameter{}
 	p.Name = name
 	p.In = PositionCookie
 	p.Required = required
-	p.Schema = s
+	p.Schema = null.ValueFromPtr(s)
 	return p
 }
 
@@ -14,7 +18,7 @@ func HeaderParameter(name string, s *Schema, required bool) *Parameter {
 	p.Name = name
 	p.In = PositionHeader
 	p.Required = required
-	p.Schema = s
+	p.Schema = null.ValueFromPtr(s)
 	return p
 }
 
@@ -23,7 +27,7 @@ func PathParameter(name string, s *Schema) *Parameter {
 	p.Name = name
 	p.In = PositionPath
 	p.Required = true
-	p.Schema = s
+	p.Schema = null.ValueFromPtr(s)
 	return p
 }
 
@@ -32,7 +36,7 @@ func QueryParameter(name string, s *Schema, required bool) *Parameter {
 	p.Name = name
 	p.In = PositionQuery
 	p.Required = required
-	p.Schema = s
+	p.Schema = null.ValueFromPtr(s)
 	return p
 }
 
@@ -95,7 +99,7 @@ func (object *WithHeaders) AddHeader(name string, h *Header) {
 
 func NewHeaderWithSchema(s *Schema) *Header {
 	h := &Header{}
-	h.Schema = s
+	h.Schema = null.ValueFromPtr(s)
 	return h
 }
 

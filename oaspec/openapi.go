@@ -25,3 +25,8 @@ type OpenAPIObject struct {
 	WithTags
 	Components `json:"components"`
 }
+
+type ExternalDoc struct {
+	Description string `json:"description,omitzero"`
+	URL         string `json:"url,omitzero"`
+}

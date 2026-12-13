@@ -2,6 +2,8 @@ package oas
 
 import (
 	"encoding/json/v2"
+
+	"github.com/guregu/null/v6"
 )
 
 func NewSchema(tpe Type, fmt string) *Schema {
@@ -202,32 +204,32 @@ func (s Schema) WithTitle(title string) *Schema {
 }
 
 func (s Schema) WithDiscriminator(discriminator *Discriminator) *Schema {
-	s.Discriminator = discriminator
+	s.Discriminator = null.ValueFromPtr(discriminator)
 	return &s
 }
 
 type SchemaValidation struct {
 	// numbers
-	MultipleOf       *float64 `json:"multipleOf,omitzero"`
-	Maximum          *float64 `json:"maximum,omitzero"`
-	ExclusiveMaximum bool     `json:"exclusiveMaximum,omitzero"`
-	Minimum          *float64 `json:"minimum,omitzero"`
-	ExclusiveMinimum bool     `json:"exclusiveMinimum,omitzero"`
+	MultipleOf       null.Float `json:"multipleOf,omitzero"`
+	Maximum          null.Float `json:"maximum,omitzero"`
+	ExclusiveMaximum bool       `json:"exclusiveMaximum,omitzero"`
+	Minimum          null.Float `json:"minimum,omitzero"`
+	ExclusiveMinimum bool       `json:"exclusiveMinimum,omitzero"`
 
 	// string
-	MaxLength *uint64 `json:"maxLength,omitzero"`
-	MinLength *uint64 `json:"minLength,omitzero"`
-	Pattern   string  `json:"pattern,omitzero"`
+	MaxLength null.Value[uint64] `json:"maxLength,omitzero"`
+	MinLength null.Value[uint64] `json:"minLength,omitzero"`
+	Pattern   string             `json:"pattern,omitzero"`
 
 	// array
-	MaxItems    *uint64 `json:"maxItems,omitzero"`
-	MinItems    *uint64 `json:"minItems,omitzero"`
-	UniqueItems bool    `json:"uniqueItems,omitzero"`
+	MaxItems    null.Value[uint64] `json:"maxItems,omitzero"`
+	MinItems    null.Value[uint64] `json:"minItems,omitzero"`
+	UniqueItems bool               `json:"uniqueItems,omitzero"`
 
 	// object
-	MaxProperties *uint64  `json:"maxProperties,omitzero"`
-	MinProperties *uint64  `json:"minProperties,omitzero"`
-	Required      []string `json:"required,omitzero"`
+	MaxProperties null.Value[uint64] `json:"maxProperties,omitzero"`
+	MinProperties null.Value[uint64] `json:"minProperties,omitzero"`
+	Required      []string           `json:"required,omitzero"`
 
 	// any
 	Enum []any `json:"enum,omitzero"`
@@ -255,14 +257,14 @@ type SchemaObject struct {
 
 	Default any `json:"default,omitzero"`
 
-	Nullable      bool           `json:"nullable,omitzero"`
-	Discriminator *Discriminator `json:"discriminator,omitzero"`
-	ReadOnly      bool           `json:"readOnly,omitzero"`
-	WriteOnly     bool           `json:"writeOnly,omitzero"`
-	XML           *XML           `json:"xml,omitzero"`
-	ExternalDocs  *ExternalDoc   `json:"external_docs,omitzero"`
-	Example       any            `json:"example,omitzero"`
-	Deprecated    bool           `json:"deprecated,omitzero"`
+	Nullable      bool                      `json:"nullable,omitzero"`
+	Discriminator null.Value[Discriminator] `json:"discriminator,omitzero"`
+	ReadOnly      bool                      `json:"readOnly,omitzero"`
+	WriteOnly     bool                      `json:"writeOnly,omitzero"`
+	XML           null.Value[XML]           `json:"xml,omitzero"`
+	ExternalDocs  null.Value[ExternalDoc]   `json:"external_docs,omitzero"`
+	Example       any                       `json:"example,omitzero"`
+	Deprecated    bool                      `json:"deprecated,omitzero"`
 }
 
 type Discriminator struct {

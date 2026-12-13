@@ -1,17 +1,21 @@
 package oas
 
+import (
+	"github.com/guregu/null/v6"
+)
+
 type WithContentOrSchema struct {
-	Schema *Schema `json:"schema,omitzero"`
+	Schema null.Value[Schema] `json:"schema,omitzero"`
 	WithContent
 }
 
 func (o *WithContentOrSchema) SetSchema(s *Schema) {
 	o.Content = nil
-	o.Schema = s
+	o.Schema = null.ValueFromPtr(s)
 }
 
 func (o *WithContentOrSchema) AddContent(contentType string, mt *MediaType) {
-	o.Schema = nil
+	o.Schema = null.Value[Schema]{}
 	o.WithContent.AddContent(contentType, mt)
 }
 
@@ -31,7 +35,7 @@ func (o *WithContent) AddContent(contentType string, mt *MediaType) {
 
 func NewMediaTypeWithSchema(s *Schema) *MediaType {
 	mt := &MediaType{}
-	mt.Schema = s
+	mt.Schema = null.ValueFromPtr(s)
 	return mt
 }
 
@@ -41,8 +45,8 @@ type MediaType struct {
 }
 
 type MediaTypeObject struct {
-	Schema  *Schema `json:"schema,omitzero"`
-	Example any     `json:"example,omitzero"`
+	Schema  null.Value[Schema] `json:"schema,omitzero"`
+	Example any                `json:"example,omitzero"`
 	WithExamples
 	WithEncoding
 }
@@ -59,10 +63,6 @@ func (o *WithEncoding) AddEncoding(name string, e *Encoding) {
 		o.Encoding = make(map[string]*Encoding)
 	}
 	o.Encoding[name] = e
-}
-
-func NewEncoding() *Encoding {
-	return &Encoding{}
 }
 
 type Encoding struct {

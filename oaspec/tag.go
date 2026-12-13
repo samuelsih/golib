@@ -1,5 +1,9 @@
 package oas
 
+import (
+	"github.com/guregu/null/v6"
+)
+
 type WithTags struct {
 	Tags []*Tag `json:"tags,omitzero"`
 }
@@ -21,7 +25,7 @@ type Tag struct {
 }
 
 type TagObject struct {
-	Name         string       `json:"name"`
-	Description  string       `json:"description,omitzero"`
-	ExternalDocs *ExternalDoc `json:"externalDocs,omitzero"`
+	Name         string                  `json:"name"`
+	Description  string                  `json:"description,omitzero"`
+	ExternalDocs null.Value[ExternalDoc] `json:"externalDocs,omitzero"`
 }

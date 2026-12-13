@@ -3,6 +3,8 @@ package oas
 import (
 	"net/url"
 	"testing"
+
+	"github.com/guregu/null/v6"
 )
 
 func TestTag(t *testing.T) {
@@ -12,7 +14,10 @@ func TestTag(t *testing.T) {
 
 	g.It("with external docs", `{"name":"tag","externalDocs":{"description":"google","url":"//google.com"}}`, func() *Tag {
 		t := NewTag("tag")
-		t.ExternalDocs = NewExternalDoc((&url.URL{Host: "google.com"}).String(), "google")
+		t.ExternalDocs = null.ValueFrom(ExternalDoc{
+			URL:         (&url.URL{Host: "google.com"}).String(),
+			Description: "google",
+		})
 		return t
 	}())
 

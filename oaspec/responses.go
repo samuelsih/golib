@@ -5,6 +5,8 @@ import (
 	"encoding/json/v2"
 	"maps"
 	"strconv"
+
+	"github.com/guregu/null/v6"
 )
 
 type Responses struct {
@@ -182,7 +184,7 @@ type LinkObject struct {
 	Parameters   map[string]RuntimeExpression `json:"parameters,omitzero"`
 	RequestBody  RuntimeExpression            `json:"requestBody,omitzero"`
 	Description  string                       `json:"description,omitzero"`
-	Server       *Server                      `json:"server,omitzero"`
+	Server       null.Value[Server]           `json:"server,omitzero"`
 }
 
 func (o *LinkObject) AddParameter(name string, expr RuntimeExpression) {
