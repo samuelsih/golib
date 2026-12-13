@@ -1,6 +1,7 @@
 package oas
 
 import (
+	"net/http"
 	"reflect"
 	"testing"
 
@@ -174,11 +175,53 @@ func TestRouterAddsComponentParameters(t *testing.T) {
 
 	assert.Equal(t, parameter.Name, "name")
 	assert.Equal(t, parameter.In, OAParameterInQuery)
+
+	parameters := doc.Paths["/"].Value.Get.V.Parameters
+	assert.Equal(t, len(parameters), 1)
+	assert.NotNil(t, parameters[0].Ref)
+	if parameters[0].Ref == nil {
+		return
+	}
+
+	assert.Equal(t, parameters[0].Ref.Ref, "#/components/parameters/query.name")
+}
+
+func TestRouterAddsComponentResponses(t *testing.T) {
+	router := New(OAInfo{Title: "test", Version: "1"})
+
+	router.Get("/", func(Ctx[definerRequest]) (definerResponse, error) {
+		return definerResponse{}, nil
+	}, Operation{})
+
+	doc, err := router.OpenAPIDoc()
+	assert.NoError(t, err)
+	assert.True(t, doc.Components.Valid)
+
+	response := doc.Components.V.Responses["definerResponse"].Value
+	assert.NotNil(t, response)
+	if response == nil {
+		return
+	}
+
+	assert.Equal(t, response.Description, "created")
+
+	responses := doc.Paths["/"].Value.Get.V.Responses
+	assert.Equal(t, len(responses), 1)
+	assert.NotNil(t, responses["200"].Ref)
+	if responses["200"].Ref == nil {
+		return
+	}
+
+	assert.Equal(t, responses["200"].Ref.Ref, "#/components/responses/definerResponse")
 }
 
 type definerResponse struct {
 	RequestID string
 	Limit     int
+}
+
+func (definerResponse) WriteResponse(http.ResponseWriter, *http.Request) error {
+	return nil
 }
 
 func (r definerResponse) DefineRespSchema(s RespSchema) {

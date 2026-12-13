@@ -8,6 +8,7 @@ import (
 	"net/http"
 	urlpath "path"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/guregu/null/v6"
@@ -15,6 +16,7 @@ import (
 	"github.com/samuelsih/golib/httpx/pbd"
 	"github.com/samuelsih/golib/oas/redoc"
 	"github.com/samuelsih/golib/reflectx"
+	"github.com/samuelsih/golib/slicex"
 )
 
 // Router registers handlers on an httpx router.
@@ -154,43 +156,43 @@ func (r *Router) ServeOpenAPIDoc(path string) error {
 // Get registers a documented GET route.
 func (r *Router) Get[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Operation) {
 	r.r.Get(path, r.bindHandler(fn))
-	r.setOperation(path, http.MethodGet, op)
+	r.setOperation(path, http.MethodGet, r.operationFor[I, O](op))
 }
 
 // Post registers a documented POST route.
 func (r *Router) Post[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Operation) {
 	r.r.Post(path, r.bindHandler(fn))
-	r.setOperation(path, http.MethodPost, op)
+	r.setOperation(path, http.MethodPost, r.operationFor[I, O](op))
 }
 
 // Put registers a documented PUT route.
 func (r *Router) Put[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Operation) {
 	r.r.Put(path, r.bindHandler(fn))
-	r.setOperation(path, http.MethodPut, op)
+	r.setOperation(path, http.MethodPut, r.operationFor[I, O](op))
 }
 
 // Patch registers a documented PATCH route.
 func (r *Router) Patch[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Operation) {
 	r.r.Patch(path, r.bindHandler(fn))
-	r.setOperation(path, http.MethodPatch, op)
+	r.setOperation(path, http.MethodPatch, r.operationFor[I, O](op))
 }
 
 // Delete registers a documented DELETE route.
 func (r *Router) Delete[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Operation) {
 	r.r.Delete(path, r.bindHandler(fn))
-	r.setOperation(path, http.MethodDelete, op)
+	r.setOperation(path, http.MethodDelete, r.operationFor[I, O](op))
 }
 
 // Head registers a documented HEAD route.
 func (r *Router) Head[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Operation) {
 	r.r.Head(path, r.bindHandler(fn))
-	r.setOperation(path, http.MethodHead, op)
+	r.setOperation(path, http.MethodHead, r.operationFor[I, O](op))
 }
 
 // Options registers a documented OPTIONS route.
 func (r *Router) Options[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Operation) {
 	r.r.Options(path, r.bindHandler(fn))
-	r.setOperation(path, http.MethodOptions, op)
+	r.setOperation(path, http.MethodOptions, r.operationFor[I, O](op))
 }
 
 // Connect registers a CONNECT route.
@@ -201,7 +203,7 @@ func (r *Router) Connect[I any, O Responder](path string, fn func(Ctx[I]) (O, er
 // Trace registers a documented TRACE route.
 func (r *Router) Trace[I any, O Responder](path string, fn func(Ctx[I]) (O, error), op Operation) {
 	r.r.Trace(path, r.bindHandler(fn))
-	r.setOperation(path, http.MethodTrace, op)
+	r.setOperation(path, http.MethodTrace, r.operationFor[I, O](op))
 }
 
 // Query registers a QUERY route.
@@ -209,16 +211,22 @@ func (r *Router) Query[I any, O Responder](path string, fn func(Ctx[I]) (O, erro
 	r.r.Query(path, r.bindHandler(fn))
 }
 
-func (r *Router) bindHandler[I any, O Responder](fn func(Ctx[I]) (O, error)) httpx.HandlerFunc {
-	_, canTransformRequest := any((*I)(nil)).(RequestTransformer)
+func (r *Router) operationFor[I any, O Responder](op Operation) OAOperation {
+	operation := op.OpenAPIOperation()
 
 	if componentDefiner, ok := any((*I)(nil)).(RequestDefiner); ok {
-		r.addRequestComponents(componentDefiner)
+		operation.Parameters = r.addRequestComponents(componentDefiner)
 	}
 
 	if componentDefiner, ok := responseDefinerFor[O](); ok {
-		r.addResponseComponents(componentDefiner)
+		operation.Responses = r.addResponseComponents(componentDefiner)
 	}
+
+	return operation
+}
+
+func (r *Router) bindHandler[I any, O Responder](fn func(Ctx[I]) (O, error)) httpx.HandlerFunc {
+	_, canTransformRequest := any((*I)(nil)).(RequestTransformer)
 
 	return func(w http.ResponseWriter, req *http.Request) error {
 		var data I
@@ -266,13 +274,14 @@ func responseDefinerFor[O any]() (ResponseDefiner, bool) {
 	return definer, ok
 }
 
-func (r *Router) addResponseComponents(definer ResponseDefiner) {
+func (r *Router) addResponseComponents(definer ResponseDefiner) OAResponses {
 	schema := NewRespSchema(definer)
 	headers := schema.ToHeaders()
 	name := responseComponentName(definer)
+	response := schema.ToResponse()
 
-	if len(headers) == 0 && name == "" {
-		return
+	if len(headers) == 0 && name == "" && response.Value.Description == "" && len(response.Value.Content) == 0 {
+		return nil
 	}
 
 	if !r.oapi.Components.Valid {
@@ -288,14 +297,18 @@ func (r *Router) addResponseComponents(definer ResponseDefiner) {
 	}
 
 	if name == "" {
-		return
+		return OAResponses{"200": response}
 	}
 
 	if r.oapi.Components.V.Responses == nil {
 		r.oapi.Components.V.Responses = make(map[string]OARefT[OAResponse])
 	}
 
-	r.oapi.Components.V.Responses[name] = schema.ToResponse()
+	r.oapi.Components.V.Responses[name] = response
+
+	return OAResponses{"200": OARefT[OAResponse]{Ref: &OAReference{
+		Ref: "#/components/responses/" + name,
+	}}}
 }
 
 func responseComponentName(definer ResponseDefiner) string {
@@ -307,10 +320,10 @@ func responseComponentName(definer ResponseDefiner) string {
 	return typ.Name()
 }
 
-func (r *Router) addRequestComponents(definer RequestDefiner) {
+func (r *Router) addRequestComponents(definer RequestDefiner) []OARefT[OAParameter] {
 	parameters := NewReqSchema(definer).ToParameters()
 	if len(parameters) == 0 {
-		return
+		return nil
 	}
 
 	if !r.oapi.Components.Valid {
@@ -322,9 +335,15 @@ func (r *Router) addRequestComponents(definer RequestDefiner) {
 	}
 
 	maps.Copy(r.oapi.Components.V.Parameters, parameters)
+
+	return slicex.Transform(slices.Sorted(maps.Keys(parameters)), func(key string) OARefT[OAParameter] {
+		return OARefT[OAParameter]{Ref: &OAReference{
+			Ref: "#/components/parameters/" + key,
+		}}
+	})
 }
 
-func (r *Router) setOperation(path, method string, op Operation) {
+func (r *Router) setOperation(path, method string, op OAOperation) {
 	if r.oapi.Paths == nil {
 		r.oapi.Paths = OAPaths{}
 	}
@@ -334,7 +353,7 @@ func (r *Router) setOperation(path, method string, op Operation) {
 		item = OARefT[OAPathItem]{Value: &OAPathItem{}}
 	}
 
-	value := null.ValueFrom(op.OpenAPIOperation())
+	value := null.ValueFrom(op)
 
 	switch method {
 	case http.MethodGet:
