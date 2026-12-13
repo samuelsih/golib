@@ -92,8 +92,9 @@ func TestRouterServesOpenAPIDoc(t *testing.T) {
 	t.Run("page", func(t *testing.T) {
 		rec := serveRequest(router, http.MethodGet, "/docs")
 		assert.Equal(t, rec.Code, http.StatusOK)
-		assert.True(t, strings.Contains(rec.Body.String(), "/docs/redoc/standalone.js"))
-		assert.True(t, strings.Contains(rec.Body.String(), `<redoc spec-url="/docs/openapi.json">`))
+		assert.True(t, strings.Contains(rec.Body.String(), "/docs/spotlight/web-components.min.js"))
+		assert.True(t, strings.Contains(rec.Body.String(), "/docs/spotlight/styles.min.css"))
+		assert.True(t, strings.Contains(rec.Body.String(), `apiDescriptionUrl="/docs/openapi.json"`))
 		assert.True(t, strings.Contains(rec.Body.String(), "/docs/openapi.json"))
 	})
 
@@ -105,9 +106,16 @@ func TestRouterServesOpenAPIDoc(t *testing.T) {
 	})
 
 	t.Run("script", func(t *testing.T) {
-		rec := serveRequest(router, http.MethodGet, "/docs/redoc/standalone.js")
+		rec := serveRequest(router, http.MethodGet, "/docs/spotlight/web-components.min.js")
 		assert.Equal(t, rec.Code, http.StatusOK)
 		assert.Equal(t, rec.Header().Get("Content-Type"), "text/javascript; charset=utf-8")
+		assert.True(t, rec.Body.Len() > 0)
+	})
+
+	t.Run("styles", func(t *testing.T) {
+		rec := serveRequest(router, http.MethodGet, "/docs/spotlight/styles.min.css")
+		assert.Equal(t, rec.Code, http.StatusOK)
+		assert.Equal(t, rec.Header().Get("Content-Type"), "text/css; charset=utf-8")
 		assert.True(t, rec.Body.Len() > 0)
 	})
 }

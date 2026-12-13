@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"strings"
 
 	"github.com/guregu/null/v6"
 	"github.com/samuelsih/golib/reflectx"
@@ -679,6 +680,47 @@ type Example[T any] struct {
 type propKey struct {
 	Name string
 	In   OAParameterIn
+}
+
+// requestBody describes a request body field tagged parse:"json".
+type requestBody struct {
+	typ         reflect.Type
+	contentType string
+	required    bool
+}
+
+// requestBodyFor returns the request body of a request struct type. It reports
+// false when the struct has no field tagged parse:"json".
+func requestBodyFor(t reflect.Type) (requestBody, bool) {
+	t = reflectx.Indirect(t)
+	if t == nil || t.Kind() != reflect.Struct {
+		return requestBody{}, false
+	}
+
+	var (
+		body  requestBody
+		found bool
+	)
+
+	reflectx.WalkFields(t, nil, func(field reflect.StructField) {
+		if found {
+			return
+		}
+
+		value, ok := reflectx.GetTagValueAs[string](field, "parse")
+		if !ok || !strings.EqualFold(value, "json") {
+			return
+		}
+
+		body = requestBody{
+			typ:         reflectx.Indirect(field.Type),
+			contentType: "application/json",
+			required:    fieldRequired(field, reflectx.JSONFieldOf(field).Omit),
+		}
+		found = true
+	})
+
+	return body, found
 }
 
 // ReqSchema collects the property definitions for one request struct.

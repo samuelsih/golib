@@ -14,15 +14,16 @@ import (
 	"github.com/guregu/null/v6"
 	"github.com/samuelsih/golib/httpx"
 	"github.com/samuelsih/golib/httpx/pbd"
-	"github.com/samuelsih/golib/oas/redoc"
+	"github.com/samuelsih/golib/oas/spotlight"
 	"github.com/samuelsih/golib/reflectx"
 	"github.com/samuelsih/golib/slicex"
 )
 
 // Router registers handlers on an httpx router.
 type Router struct {
-	r    *httpx.Router
-	oapi OpenAPI
+	r       *httpx.Router
+	oapi    OpenAPI
+	schemas *schemaBuilder
 }
 
 // New creates a Router with the given OpenAPI info.
@@ -32,8 +33,9 @@ func New(info OAInfo) Router {
 	r.NotFound(DefaultErrorNotFound())
 
 	return Router{
-		r:    r,
-		oapi: OpenAPI{Info: info},
+		r:       r,
+		oapi:    OpenAPI{Info: info},
+		schemas: newSchemaBuilder(),
 	}
 }
 
@@ -102,14 +104,15 @@ func (r *Router) OpenAPIDoc() (OpenAPI, error) {
 	return doc, nil
 }
 
-// ServeOpenAPIDoc serves the OpenAPI document and a Redoc API reference at path.
+// ServeOpenAPIDoc serves the OpenAPI document and a Stoplight Elements API reference at path.
 func (r *Router) ServeOpenAPIDoc(path string) error {
 	if !strings.HasPrefix(path, "/") {
 		return fmt.Errorf("oas: OpenAPI docs path %q must start with /", path)
 	}
 
 	base := urlpath.Clean(path)
-	scriptPath := urlpath.Join(base, "redoc", "standalone.js")
+	scriptPath := urlpath.Join(base, "spotlight", "web-components.min.js")
+	stylePath := urlpath.Join(base, "spotlight", "styles.min.css")
 	specPath := urlpath.Join(base, "openapi.json")
 
 	uiPath := base
@@ -121,14 +124,22 @@ func (r *Router) ServeOpenAPIDoc(path string) error {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 
-		return redoc.WritePage(w, scriptPath, specPath)
+		return spotlight.WritePage(w, scriptPath, stylePath, specPath)
 	})
 
 	r.r.Get(scriptPath, func(w http.ResponseWriter, _ *http.Request) error {
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 
-		_, err := redoc.WriteScript(w)
+		_, err := spotlight.WriteScript(w)
+		return err
+	})
+
+	r.r.Get(stylePath, func(w http.ResponseWriter, _ *http.Request) error {
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+
+		_, err := spotlight.WriteStyles(w)
 		return err
 	})
 
@@ -216,6 +227,10 @@ func (r *Router) operationFor[I any, O Responder](op Operation) OAOperation {
 
 	if componentDefiner, ok := any((*I)(nil)).(RequestDefiner); ok {
 		operation.Parameters = r.addRequestComponents(componentDefiner)
+	}
+
+	if body, ok := requestBodyFor(reflect.TypeOf((*I)(nil))); ok {
+		operation.RequestBody = r.addRequestBody(body)
 	}
 
 	if componentDefiner, ok := responseDefinerFor[O](); ok {
@@ -318,6 +333,27 @@ func responseComponentName(definer ResponseDefiner) string {
 	}
 
 	return typ.Name()
+}
+
+func (r *Router) addRequestBody(body requestBody) OARefT[OARequestBody] {
+	schema := r.schemas.build(body.typ)
+
+	if len(r.schemas.comps) > 0 {
+		if !r.oapi.Components.Valid {
+			r.oapi.Components = null.ValueFrom(OAComponents{})
+		}
+
+		if r.oapi.Components.V.Schemas == nil {
+			r.oapi.Components.V.Schemas = r.schemas.comps
+		}
+	}
+
+	return OARefT[OARequestBody]{Value: &OARequestBody{
+		Required: body.required,
+		Content: map[string]OAMediaType{
+			body.contentType: {Schema: schema},
+		},
+	}}
 }
 
 func (r *Router) addRequestComponents(definer RequestDefiner) []OARefT[OAParameter] {
