@@ -21,9 +21,8 @@ import (
 
 // Router registers handlers on an httpx router.
 type Router struct {
-	r       *httpx.Router
-	oapi    OpenAPI
-	schemas *schemaBuilder
+	r    *httpx.Router
+	oapi OpenAPI
 }
 
 // New creates a Router with the given OpenAPI info.
@@ -33,9 +32,8 @@ func New(info OAInfo) Router {
 	r.NotFound(DefaultErrorNotFound())
 
 	return Router{
-		r:       r,
-		oapi:    OpenAPI{Info: info},
-		schemas: newSchemaBuilder(),
+		r:    r,
+		oapi: OpenAPI{Info: info},
 	}
 }
 
@@ -226,11 +224,9 @@ func (r *Router) operationFor[I any, O Responder](op Operation) OAOperation {
 	operation := op.OpenAPIOperation()
 
 	if componentDefiner, ok := any((*I)(nil)).(RequestDefiner); ok {
-		operation.Parameters = r.addRequestComponents(componentDefiner)
-	}
-
-	if body, ok := requestBodyFor(reflect.TypeOf((*I)(nil))); ok {
-		operation.RequestBody = r.addRequestBody(body)
+		schema := NewReqSchema(componentDefiner)
+		operation.Parameters = r.addRequestComponents(schema)
+		operation.RequestBody = schema.ToRequestBody()
 	}
 
 	if componentDefiner, ok := responseDefinerFor[O](); ok {
@@ -289,6 +285,14 @@ func responseDefinerFor[O any]() (ResponseDefiner, bool) {
 	return definer, ok
 }
 
+func (r *Router) components() *OAComponents {
+	if !r.oapi.Components.Valid {
+		r.oapi.Components = null.ValueFrom(OAComponents{})
+	}
+
+	return &r.oapi.Components.V
+}
+
 func (r *Router) addResponseComponents(definer ResponseDefiner) OAResponses {
 	schema := NewRespSchema(definer)
 	headers := schema.ToHeaders()
@@ -299,27 +303,25 @@ func (r *Router) addResponseComponents(definer ResponseDefiner) OAResponses {
 		return nil
 	}
 
-	if !r.oapi.Components.Valid {
-		r.oapi.Components = null.ValueFrom(OAComponents{})
-	}
+	components := r.components()
 
 	if len(headers) > 0 {
-		if r.oapi.Components.V.Headers == nil {
-			r.oapi.Components.V.Headers = make(map[string]OARefT[OAHeader], len(headers))
+		if components.Headers == nil {
+			components.Headers = make(map[string]OARefT[OAHeader], len(headers))
 		}
 
-		maps.Copy(r.oapi.Components.V.Headers, headers)
+		maps.Copy(components.Headers, headers)
 	}
 
 	if name == "" {
 		return OAResponses{"200": response}
 	}
 
-	if r.oapi.Components.V.Responses == nil {
-		r.oapi.Components.V.Responses = make(map[string]OARefT[OAResponse])
+	if components.Responses == nil {
+		components.Responses = make(map[string]OARefT[OAResponse])
 	}
 
-	r.oapi.Components.V.Responses[name] = response
+	components.Responses[name] = response
 
 	return OAResponses{"200": OARefT[OAResponse]{Ref: &OAReference{
 		Ref: "#/components/responses/" + name,
@@ -335,42 +337,19 @@ func responseComponentName(definer ResponseDefiner) string {
 	return typ.Name()
 }
 
-func (r *Router) addRequestBody(body requestBody) OARefT[OARequestBody] {
-	schema := r.schemas.build(body.typ)
-
-	if len(r.schemas.comps) > 0 {
-		if !r.oapi.Components.Valid {
-			r.oapi.Components = null.ValueFrom(OAComponents{})
-		}
-
-		if r.oapi.Components.V.Schemas == nil {
-			r.oapi.Components.V.Schemas = r.schemas.comps
-		}
-	}
-
-	return OARefT[OARequestBody]{Value: &OARequestBody{
-		Required: body.required,
-		Content: map[string]OAMediaType{
-			body.contentType: {Schema: schema},
-		},
-	}}
-}
-
-func (r *Router) addRequestComponents(definer RequestDefiner) []OARefT[OAParameter] {
-	parameters := NewReqSchema(definer).ToParameters()
+func (r *Router) addRequestComponents(schema ReqSchema) []OARefT[OAParameter] {
+	parameters := schema.ToParameters()
 	if len(parameters) == 0 {
 		return nil
 	}
 
-	if !r.oapi.Components.Valid {
-		r.oapi.Components = null.ValueFrom(OAComponents{})
+	components := r.components()
+
+	if components.Parameters == nil {
+		components.Parameters = make(map[string]OARefT[OAParameter], len(parameters))
 	}
 
-	if r.oapi.Components.V.Parameters == nil {
-		r.oapi.Components.V.Parameters = make(map[string]OARefT[OAParameter], len(parameters))
-	}
-
-	maps.Copy(r.oapi.Components.V.Parameters, parameters)
+	maps.Copy(components.Parameters, parameters)
 
 	return slicex.Transform(slices.Sorted(maps.Keys(parameters)), func(key string) OARefT[OAParameter] {
 		return OARefT[OAParameter]{Ref: &OAReference{

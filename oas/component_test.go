@@ -175,6 +175,12 @@ func TestRouterAddsComponentParameters(t *testing.T) {
 
 	assert.Equal(t, parameter.Name, "name")
 	assert.Equal(t, parameter.In, OAParameterInQuery)
+	assert.NotNil(t, parameter.Schema.Value)
+	if parameter.Schema.Value == nil {
+		return
+	}
+
+	assert.Equal(t, parameter.Schema.Value.Type, OAStrings{"string"})
 
 	parameters := doc.Paths["/"].Value.Get.V.Parameters
 	assert.Equal(t, len(parameters), 1)

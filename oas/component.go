@@ -1,13 +1,16 @@
 package oas
 
 import (
+	"encoding"
 	"fmt"
 	"net/http"
 	"reflect"
-	"strings"
+	"slices"
+	"time"
 
 	"github.com/guregu/null/v6"
 	"github.com/samuelsih/golib/reflectx"
+	"github.com/samuelsih/golib/slicex"
 )
 
 // RequestTransformer used by the request data struct to insert from the http.Request.
@@ -108,7 +111,6 @@ func exampleRefs[T any](examples []Example[T]) map[string]OARefT[OAExample] {
 // Start it with ReqPropDefinition.
 type ReqDefinition[T any] struct {
 	field           T
-	summary         string
 	description     string
 	required        bool
 	deprecated      bool
@@ -126,13 +128,10 @@ type ReqDefinition[T any] struct {
 // ReqPropDefinition starts a property definition for field. The field value fixes
 // the definition type, so examples and the default must have the same type.
 func ReqPropDefinition[T any](field T) ReqDefinition[T] {
-	return ReqDefinition[T]{field: field}
-}
-
-// Summary sets the property summary.
-func (d ReqDefinition[T]) Summary(value string) ReqDefinition[T] {
-	d.summary = value
-	return d
+	return ReqDefinition[T]{
+		field:  field,
+		schema: typeSchema(reflect.TypeFor[T]()),
+	}
 }
 
 // Description sets the property description.
@@ -388,7 +387,9 @@ type RespDefinition[T any] struct {
 // RespPropDefinition starts a response header definition. The value fixes the
 // definition type, so examples and the default must have the same type.
 func RespPropDefinition[T any](_ T) RespDefinition[T] {
-	return RespDefinition[T]{}
+	return RespDefinition[T]{
+		schema: typeSchema(reflect.TypeFor[T]()),
+	}
 }
 
 // update writes the definition to its registered header.
@@ -682,51 +683,12 @@ type propKey struct {
 	In   OAParameterIn
 }
 
-// requestBody describes a request body field tagged parse:"json".
-type requestBody struct {
-	typ         reflect.Type
-	contentType string
-	required    bool
-}
-
-// requestBodyFor returns the request body of a request struct type. It reports
-// false when the struct has no field tagged parse:"json".
-func requestBodyFor(t reflect.Type) (requestBody, bool) {
-	t = reflectx.Indirect(t)
-	if t == nil || t.Kind() != reflect.Struct {
-		return requestBody{}, false
-	}
-
-	var (
-		body  requestBody
-		found bool
-	)
-
-	reflectx.WalkFields(t, nil, func(field reflect.StructField) {
-		if found {
-			return
-		}
-
-		value, ok := reflectx.GetTagValueAs[string](field, "parse")
-		if !ok || !strings.EqualFold(value, "json") {
-			return
-		}
-
-		body = requestBody{
-			typ:         reflectx.Indirect(field.Type),
-			contentType: "application/json",
-			required:    fieldRequired(field, reflectx.JSONFieldOf(field).Omit),
-		}
-		found = true
-	})
-
-	return body, found
-}
-
 // ReqSchema collects the property definitions for one request struct.
 type ReqSchema struct {
-	typ   reflect.Type
-	props map[propKey]prop
+	typ       reflect.Type
+	props     map[propKey]prop
+	body      reqBody
+	bodyProps map[string]bodyProperty
 }
 
 // NewReqSchema builds the request schema for definer. A nil pointer is replaced
@@ -734,8 +696,10 @@ type ReqSchema struct {
 func NewReqSchema(definer RequestDefiner) ReqSchema {
 	typ := reflectx.Indirect(reflect.TypeOf(definer))
 	schema := ReqSchema{
-		typ:   typ,
-		props: make(map[propKey]prop),
+		typ:       typ,
+		props:     make(map[propKey]prop),
+		body:      reqBodyFor(typ),
+		bodyProps: make(map[string]bodyProperty),
 	}
 
 	if typ == nil || typ.Kind() != reflect.Struct {
@@ -814,12 +778,19 @@ func (r ReqSchema) ResolveField(field any) (FieldBinding, bool) {
 
 // Define adds a property definition for field.
 func (r ReqSchema) Define[T any](def ReqDefinition[T]) {
-	binding, ok := r.ResolveField(def.field)
-	if ok {
+	if binding, ok := r.ResolveField(def.field); ok {
 		r.props[propKey{Name: binding.Name, In: binding.In}] = Prop[T]{
 			Name:       binding.Name,
 			In:         binding.In,
 			Definition: def,
+		}
+		return
+	}
+
+	if name, ok := r.ResolveBodyField(def.field); ok {
+		r.bodyProps[name] = bodyProperty{
+			schema:   bodySchema(def),
+			required: def.required,
 		}
 	}
 }
@@ -832,6 +803,118 @@ func (r ReqSchema) ToParameters() map[string]OARefT[OAParameter] {
 	}
 
 	return parameters
+}
+
+// reqBody is the parsed body field of a request struct.
+type reqBody struct {
+	typ      reflect.Type
+	required bool
+}
+
+// reqBodyFor returns the parsed body field of a request struct.
+func reqBodyFor(t reflect.Type) reqBody {
+	var body reqBody
+
+	reflectx.WalkFields(t, nil, func(field reflect.StructField) {
+		if body.typ != nil {
+			return
+		}
+
+		value, ok := reflectx.GetTagValueAs[string](field, "parse")
+		if !ok || value != "json" {
+			return
+		}
+
+		body = reqBody{
+			typ:      reflectx.Indirect(field.Type),
+			required: field.Type.Kind() != reflect.Pointer,
+		}
+	})
+
+	return body
+}
+
+type bodyProperty struct {
+	schema   OARefT[OASchema]
+	required bool
+}
+
+func bodySchema[T any](def ReqDefinition[T]) OARefT[OASchema] {
+	schema := def.schema
+	if def.defaultValue.Valid {
+		schema.Default = def.defaultValue.V
+	}
+	if def.description != "" {
+		schema.Description = def.description
+	}
+	if len(def.examples) > 0 {
+		schema.Examples = slicex.Transform(def.examples, func(example Example[T]) any {
+			return example.Value
+		})
+	}
+
+	return OARefT[OASchema]{Value: &schema}
+}
+
+// ResolveBodyField returns the JSON property name of a field in the parsed
+// request body.
+func (r ReqSchema) ResolveBodyField(field any) (string, bool) {
+	fieldType := reflect.TypeOf(field)
+	if fieldType == nil || r.body.typ == nil {
+		return "", false
+	}
+
+	var name string
+
+	reflectx.WalkFields(r.body.typ, nil, func(field reflect.StructField) {
+		if name != "" || field.Type != fieldType {
+			return
+		}
+
+		jsonField := reflectx.JSONFieldOf(field)
+		if jsonField.Skip || jsonField.Name == "" {
+			return
+		}
+		if _, used := r.bodyProps[jsonField.Name]; used {
+			return
+		}
+
+		name = jsonField.Name
+	})
+
+	return name, name != ""
+}
+
+// ToRequestBody builds the request body from the defined body properties.
+func (r ReqSchema) ToRequestBody() OARefT[OARequestBody] {
+	if r.body.typ == nil || len(r.bodyProps) == 0 {
+		return OARefT[OARequestBody]{}
+	}
+
+	properties := make(map[string]OARefT[OASchema], len(r.bodyProps))
+	required := make([]string, 0, len(r.bodyProps))
+
+	for name, prop := range r.bodyProps {
+		properties[name] = prop.schema
+		if prop.required {
+			required = append(required, name)
+		}
+	}
+
+	slices.Sort(required)
+
+	schema := OASchema{
+		Type:       OAStrings{"object"},
+		Properties: properties,
+		Required:   required,
+	}
+
+	return OARefT[OARequestBody]{Value: &OARequestBody{
+		Required: r.body.required,
+		Content: map[string]OAMediaType{
+			"application/json": {Schema: OARefT[OASchema]{Value: &schema}},
+		},
+	}}
 }
 
 // RespSchema collects the response header and content definitions for one
@@ -947,4 +1030,115 @@ func headerRef[T any](def RespDefinition[T]) OARefT[OAHeader] {
 	}
 
 	return OARefT[OAHeader]{Value: &header}
+}
+
+var (
+	timeType          = reflect.TypeFor[time.Time]()
+	durationType      = reflect.TypeFor[time.Duration]()
+	textMarshalerType = reflect.TypeFor[encoding.TextMarshaler]()
+)
+
+// typeSchema infers the OpenAPI schema type from a Go type.
+func typeSchema(t reflect.Type) OASchema {
+	schema := OASchema{}
+
+	nullable := false
+
+	for t.Kind() == reflect.Pointer {
+		nullable = true
+		t = t.Elem()
+	}
+
+	if inner, ok := nullableBase(t); ok {
+		nullable = true
+		t = inner
+	}
+
+	switch {
+	case t == timeType:
+		schema.Type = OAStrings{"string"}
+		schema.Format = "date-time"
+	case t == durationType:
+		schema.Type = OAStrings{"integer"}
+		schema.Format = "int64"
+	case t.Implements(textMarshalerType) || reflect.PointerTo(t).Implements(textMarshalerType):
+		schema.Type = OAStrings{"string"}
+	default:
+		switch t.Kind() {
+		case reflect.Bool:
+			schema.Type = OAStrings{"boolean"}
+		case reflect.String:
+			schema.Type = OAStrings{"string"}
+		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+			reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+			schema.Type = OAStrings{"integer"}
+			if t.Kind() == reflect.Int64 || t.Kind() == reflect.Uint64 {
+				schema.Format = "int64"
+			}
+		case reflect.Float32:
+			schema.Type = OAStrings{"number"}
+			schema.Format = "float"
+		case reflect.Float64:
+			schema.Type = OAStrings{"number"}
+			schema.Format = "double"
+		case reflect.Slice, reflect.Array:
+			if t.Elem().Kind() == reflect.Uint8 {
+				schema.Type = OAStrings{"string"}
+				schema.Format = "byte"
+				break
+			}
+
+			item := typeSchema(t.Elem())
+			schema.Type = OAStrings{"array"}
+			schema.Items = OARefT[OASchema]{Value: &item}
+		case reflect.Map, reflect.Struct:
+			schema.Type = OAStrings{"object"}
+		}
+	}
+
+	if nullable && len(schema.Type) > 0 {
+		schema.Type = append(schema.Type, "null")
+	}
+
+	return schema
+}
+
+// nullableBase reports the value type wrapped by database/sql and guregu/null
+// null containers such as null.String or null.Value[T].
+func nullableBase(t reflect.Type) (reflect.Type, bool) {
+	switch t.PkgPath() {
+	case "github.com/guregu/null/v6", "database/sql":
+	default:
+		return nil, false
+	}
+
+	for current := t; current.Kind() == reflect.Struct; {
+		var (
+			value    reflect.Type
+			embedded reflect.Type
+			valid    bool
+		)
+
+		for f := range current.Fields() {
+			switch {
+			case f.Name == "Valid" && f.Type.Kind() == reflect.Bool:
+				valid = true
+			case f.Anonymous:
+				embedded = f.Type
+			default:
+				value = f.Type
+			}
+		}
+
+		if valid && value != nil {
+			return value, true
+		}
+		if embedded == nil {
+			return nil, false
+		}
+
+		current = embedded
+	}
+
+	return nil, false
 }
