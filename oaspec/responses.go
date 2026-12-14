@@ -20,7 +20,7 @@ func (i Responses) MarshalJSON() ([]byte, error) {
 		members["default"] = i.Default
 	}
 	for status, response := range i.Responses {
-		members[strconv.Itoa(status)] = response
+		members[status] = response
 	}
 	maps.Copy(members, i.SpecExtensions.Extensions)
 	return json.Marshal(members, json.Deterministic(true))
@@ -53,25 +53,21 @@ func (i *Responses) UnmarshalJSON(data []byte) error {
 			continue
 		}
 
-		status, err := strconv.Atoi(key)
-		if err != nil {
-			continue
-		}
 		var response *Response
 		if err := json.Unmarshal(raw, &response); err != nil {
 			return err
 		}
 		if i.Responses == nil {
-			i.Responses = make(map[int]*Response)
+			i.Responses = make(map[string]*Response)
 		}
-		i.Responses[status] = response
+		i.Responses[key] = response
 	}
 	return nil
 }
 
 type ResponsesObject struct {
 	Default   *Response
-	Responses map[int]*Response
+	Responses map[string]*Response
 }
 
 func (o *ResponsesObject) SetDefaultResponse(r *Response) {
@@ -82,13 +78,17 @@ func (o *ResponsesObject) SetDefaultResponse(r *Response) {
 }
 
 func (o *ResponsesObject) AddResponse(statusCode int, r *Response) {
-	if r == nil {
+	o.AddResponseCode(strconv.Itoa(statusCode), r)
+}
+
+func (o *ResponsesObject) AddResponseCode(code string, r *Response) {
+	if code == "" || r == nil {
 		return
 	}
 	if o.Responses == nil {
-		o.Responses = make(map[int]*Response)
+		o.Responses = make(map[string]*Response)
 	}
-	o.Responses[statusCode] = r
+	o.Responses[code] = r
 }
 
 func NewResponse(desc string) *Response {

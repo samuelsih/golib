@@ -39,6 +39,16 @@ func NewMediaTypeWithSchema(s *Schema) *MediaType {
 	return mt
 }
 
+func (m *MediaType) WithSchema(schema *Schema) *MediaType {
+	m.Schema = null.ValueFromPtr(schema)
+	return m
+}
+
+func (m *MediaType) WithExample(value any) *MediaType {
+	m.Example = value
+	return m
+}
+
 type MediaType struct {
 	MediaTypeObject
 	SpecExtensions

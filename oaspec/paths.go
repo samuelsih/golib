@@ -11,6 +11,16 @@ type Paths struct {
 	SpecExtensions
 }
 
+func (p *Paths) AddPathItem(path string, item *PathItem) {
+	if item == nil {
+		return
+	}
+	if p.Paths == nil {
+		p.Paths = make(map[string]*PathItem)
+	}
+	p.Paths[path] = item
+}
+
 func (p *Paths) AddOperation(method HttpMethod, path string, op *Operation) {
 	if p.Paths == nil {
 		p.Paths = make(map[string]*PathItem)
@@ -61,12 +71,16 @@ func (p *Paths) UnmarshalJSON(data []byte) error {
 }
 
 type PathItem struct {
+	Reference
 	Operations
 	PathItemObject
 	SpecExtensions
 }
 
 func (i PathItem) MarshalJSON() ([]byte, error) {
+	if i.Ref != "" {
+		return json.Marshal(i.Reference)
+	}
 	members := make(map[string]any, len(i.Operations)+len(i.SpecExtensions.Extensions))
 	for method, operation := range i.Operations {
 		members[string(method)] = operation
@@ -79,6 +93,21 @@ func (i PathItem) MarshalJSON() ([]byte, error) {
 }
 
 func (i *PathItem) UnmarshalJSON(data []byte) error {
+	var probe struct {
+		Ref string `json:"$ref"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return err
+	}
+	if probe.Ref != "" {
+		var ref Reference
+		if err := json.Unmarshal(data, &ref); err != nil {
+			return err
+		}
+		*i = PathItem{Reference: ref}
+		return nil
+	}
+
 	var value struct {
 		PathItemObject
 		Members map[string]jsontext.Value `json:",embed"`
@@ -87,6 +116,7 @@ func (i *PathItem) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
+	i.Reference = Reference{}
 	i.PathItemObject = value.PathItemObject
 	i.Operations = nil
 	i.SpecExtensions.Extensions = nil

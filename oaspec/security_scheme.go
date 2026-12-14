@@ -39,6 +39,10 @@ func NewAPIKeySecurityScheme(name string, in Position) *SecurityScheme {
 	}
 }
 
+func NewCookieSecurityScheme(name string) *SecurityScheme {
+	return NewAPIKeySecurityScheme(name, PositionCookie)
+}
+
 func NewHTTPSecurityScheme(scheme string, bearerFormat string) *SecurityScheme {
 	if bearerFormat != "" {
 		scheme = "bearer"
@@ -48,6 +52,10 @@ func NewHTTPSecurityScheme(scheme string, bearerFormat string) *SecurityScheme {
 		Scheme:       scheme,
 		BearerFormat: bearerFormat,
 	}
+}
+
+func NewMutualTLSSecurityScheme() *SecurityScheme {
+	return &SecurityScheme{Type: SecurityTypeMutualTLS}
 }
 
 func NewOAuth2SecurityScheme(oauthFlowsObject OAuthFlowsObject) *SecurityScheme {
@@ -87,6 +95,7 @@ type SecurityType string
 const (
 	SecurityTypeAPIKey        SecurityType = "apiKey"
 	SecurityTypeHttp          SecurityType = "http"
+	SecurityTypeMutualTLS     SecurityType = "mutualTLS"
 	SecurityTypeOAuth2        SecurityType = "oauth2"
 	SecurityTypeOpenIdConnect SecurityType = "openIdConnect"
 )
@@ -109,8 +118,8 @@ type OAuthFlow struct {
 }
 
 type OAuthFlowObject struct {
-	AuthorizationURL string            `json:"authorizationUrl"`
-	TokenURL         string            `json:"tokenUrl"`
+	AuthorizationURL string            `json:"authorizationUrl,omitzero"`
+	TokenURL         string            `json:"tokenUrl,omitzero"`
 	RefreshURL       string            `json:"refreshUrl,omitzero"`
 	Scopes           map[string]string `json:"scopes"`
 }

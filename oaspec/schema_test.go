@@ -68,9 +68,9 @@ func TestSchema(t *testing.T) {
 	validation := &SchemaValidation{
 		MultipleOf:       null.FloatFrom(2.0),
 		Maximum:          null.FloatFrom(10.0),
-		ExclusiveMaximum: true,
+		ExclusiveMaximum: ExclusiveBool(true),
 		Minimum:          null.FloatFrom(1.0),
-		ExclusiveMinimum: true,
+		ExclusiveMinimum: ExclusiveBool(true),
 
 		MaxLength: null.ValueFrom(uint64(10)),
 		MinLength: null.ValueFrom(uint64(0)),

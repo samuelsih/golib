@@ -16,6 +16,8 @@ func TestSecurityScheme(t *testing.T) {
 		return server
 	}())
 
+	g.It("with cookie session", `{"type":"apiKey","name":"session","in":"cookie"}`, NewCookieSecurityScheme("session"))
+
 	g.It("with http basic", `{"type":"http","scheme":"basic"}`, func() *SecurityScheme {
 		server := NewHTTPSecurityScheme("basic", "")
 		return server

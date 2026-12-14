@@ -78,9 +78,49 @@ func (p *Parameter) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func (p Parameter) WithDesc(desc string) *Parameter {
+func (p *Parameter) WithDesc(desc string) *Parameter {
 	p.Description = desc
-	return &p
+	return p
+}
+
+func (p *Parameter) WithRequired(value bool) *Parameter {
+	p.Required = value
+	return p
+}
+
+func (p *Parameter) WithDeprecated(value bool) *Parameter {
+	p.Deprecated = value
+	return p
+}
+
+func (p *Parameter) WithAllowEmptyValue(value bool) *Parameter {
+	p.AllowEmptyValue = value
+	return p
+}
+
+func (p *Parameter) WithStyle(value ParameterStyle) *Parameter {
+	p.Style = value
+	return p
+}
+
+func (p *Parameter) WithExplode(value bool) *Parameter {
+	p.Explode = value
+	return p
+}
+
+func (p *Parameter) WithAllowReserved(value bool) *Parameter {
+	p.AllowReserved = value
+	return p
+}
+
+func (p *Parameter) WithExample(value any) *Parameter {
+	p.Example = value
+	return p
+}
+
+func (p *Parameter) WithSchema(schema *Schema) *Parameter {
+	p.SetSchema(schema)
+	return p
 }
 
 type WithHeaders struct {
@@ -107,6 +147,51 @@ type Header struct {
 	Reference
 	ParameterCommonObject
 	SpecExtensions
+}
+
+func (h *Header) WithDesc(desc string) *Header {
+	h.Description = desc
+	return h
+}
+
+func (h *Header) WithRequired(value bool) *Header {
+	h.Required = value
+	return h
+}
+
+func (h *Header) WithDeprecated(value bool) *Header {
+	h.Deprecated = value
+	return h
+}
+
+func (h *Header) WithAllowEmptyValue(value bool) *Header {
+	h.AllowEmptyValue = value
+	return h
+}
+
+func (h *Header) WithStyle(value ParameterStyle) *Header {
+	h.Style = value
+	return h
+}
+
+func (h *Header) WithExplode(value bool) *Header {
+	h.Explode = value
+	return h
+}
+
+func (h *Header) WithAllowReserved(value bool) *Header {
+	h.AllowReserved = value
+	return h
+}
+
+func (h *Header) WithExample(value any) *Header {
+	h.Example = value
+	return h
+}
+
+func (h *Header) WithSchema(schema *Schema) *Header {
+	h.SetSchema(schema)
+	return h
 }
 
 func (h Header) MarshalJSON() ([]byte, error) {
@@ -204,6 +289,21 @@ func NewRequestBody(desc string, required bool) *RequestBody {
 		Description: desc,
 		Required:    required,
 	}
+}
+
+func (r *RequestBody) WithDesc(desc string) *RequestBody {
+	r.Description = desc
+	return r
+}
+
+func (r *RequestBody) WithRequired(value bool) *RequestBody {
+	r.Required = value
+	return r
+}
+
+func (r *RequestBody) WithContentType(contentType string, mediaType *MediaType) *RequestBody {
+	r.AddContent(contentType, mediaType)
+	return r
 }
 
 type RequestBody struct {

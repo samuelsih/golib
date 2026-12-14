@@ -21,6 +21,7 @@ type ComponentsObject struct {
 	WithSecuritySchemes
 	WithLinks
 	WithCallbacks
+	PathItems map[string]*PathItem `json:"pathItems,omitzero"`
 }
 
 func (object *ComponentsObject) AddSchema(id string, s *Schema) {
@@ -61,6 +62,16 @@ func (object *ComponentsObject) AddRequestBody(id string, e *RequestBody) {
 		object.RequestBodies = make(map[string]*RequestBody)
 	}
 	object.RequestBodies[id] = e
+}
+
+func (object *ComponentsObject) AddPathItem(id string, item *PathItem) {
+	if item == nil {
+		return
+	}
+	if object.PathItems == nil {
+		object.PathItems = make(map[string]*PathItem)
+	}
+	object.PathItems[id] = item
 }
 
 func (object *ComponentsObject) RefSchema(id string) *Schema {
@@ -116,7 +127,7 @@ func (object *ComponentsObject) RefHeader(id string) *Header {
 }
 
 func (object *ComponentsObject) RefLink(id string) *Link {
-	if object.Links == nil || object.Headers[id] == nil {
+	if object.Links == nil || object.Links[id] == nil {
 		return nil
 	}
 	s := &Link{}
@@ -131,6 +142,13 @@ func (object *ComponentsObject) RefCallback(id string) *Callback {
 	s := &Callback{}
 	s.Ref = NewComponentRefer("callbacks", id).RefString()
 	return s
+}
+
+func (object *ComponentsObject) RefPathItem(id string) *PathItem {
+	if object.PathItems == nil || object.PathItems[id] == nil {
+		return nil
+	}
+	return &PathItem{Ref: NewComponentRefer("pathItems", id).RefString()}
 }
 
 func (object *ComponentsObject) RequireSecurity(id string, scopes ...string) SecurityRequirement {
@@ -149,7 +167,36 @@ func (object *ComponentsObject) RequireSecurity(id string, scopes ...string) Sec
 }
 
 type Reference struct {
-	Ref string `json:"$ref,omitzero"`
+	Ref            string
+	RefSummary     string
+	RefDescription string
+}
+
+func (r Reference) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		Ref         string `json:"$ref,omitzero"`
+		Summary     string `json:"summary,omitzero"`
+		Description string `json:"description,omitzero"`
+	}{
+		Ref:         r.Ref,
+		Summary:     r.RefSummary,
+		Description: r.RefDescription,
+	})
+}
+
+func (r *Reference) UnmarshalJSON(data []byte) error {
+	var value struct {
+		Ref         string `json:"$ref"`
+		Summary     string `json:"summary"`
+		Description string `json:"description"`
+	}
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	r.Ref = value.Ref
+	r.RefSummary = value.Summary
+	r.RefDescription = value.Description
+	return nil
 }
 
 type Refer interface {
@@ -171,10 +218,12 @@ func unmarshalReference(data []byte, ref *Reference, value any) (bool, error) {
 		return false, err
 	}
 	if probe.Ref != "" {
-		ref.Ref = probe.Ref
+		if err := json.Unmarshal(data, ref); err != nil {
+			return false, err
+		}
 		return true, nil
 	}
-	ref.Ref = ""
+	*ref = Reference{}
 	return false, json.Unmarshal(data, value)
 }
 
