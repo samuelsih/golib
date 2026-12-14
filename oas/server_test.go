@@ -8,7 +8,12 @@ import (
 	"testing"
 
 	"github.com/samuelsih/golib/assert"
+	"github.com/samuelsih/golib/oaspec"
 )
+
+func testInfo(title, version string) oaspec.Info {
+	return oaspec.Info{Title: title, Version: version}
+}
 
 type transformRequest struct {
 	Value string
@@ -28,7 +33,7 @@ type plainRequest struct {
 }
 
 func TestRouterTransformsRequest(t *testing.T) {
-	router := New(OAInfo{Title: "test", Version: "1"})
+	router := New(testInfo("test", "1"))
 
 	called := false
 	router.Get("/", func(ctx Ctx[transformRequest]) (StringResp, error) {
@@ -46,11 +51,11 @@ func TestRouterTransformsRequest(t *testing.T) {
 
 	doc, err := router.OpenAPIDoc()
 	assert.NoError(t, err)
-	assert.NotNil(t, doc.Paths["/"].Value)
+	assert.NotNil(t, doc.Paths.Paths["/"])
 }
 
 func TestRouterTransformError(t *testing.T) {
-	router := New(OAInfo{})
+	router := New(oaspec.Info{})
 
 	called := false
 	router.Get("/", func(Ctx[transformRequest]) (StringResp, error) {
@@ -67,7 +72,7 @@ func TestRouterTransformError(t *testing.T) {
 }
 
 func TestRouterWithoutTransformer(t *testing.T) {
-	router := New(OAInfo{})
+	router := New(oaspec.Info{})
 
 	router.Get("/", func(ctx Ctx[plainRequest]) (StringResp, error) {
 		return StringResp(ctx.Data().Value), nil
@@ -82,7 +87,7 @@ func TestRouterWithoutTransformer(t *testing.T) {
 }
 
 func TestRouterServesOpenAPIDoc(t *testing.T) {
-	router := New(OAInfo{Title: "test", Version: "1"})
+	router := New(testInfo("test", "1"))
 	router.Get("/ping", func(Ctx[plainRequest]) (StringResp, error) {
 		return "pong", nil
 	}, Operation{Summary: "ping"})
@@ -121,7 +126,7 @@ func TestRouterServesOpenAPIDoc(t *testing.T) {
 }
 
 func TestRouterServeOpenAPIDocRejectsRelativePath(t *testing.T) {
-	router := New(OAInfo{})
+	router := New(oaspec.Info{})
 	assert.NotNil(t, router.ServeOpenAPIDoc("docs"))
 }
 
@@ -156,7 +161,7 @@ func TestRouterMethods(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			router := New(OAInfo{})
+			router := New(oaspec.Info{})
 			test.register(router)
 
 			req := httptest.NewRequest(test.method, "/?value=ok", nil)

@@ -8,32 +8,35 @@ import (
 	"net/http"
 	urlpath "path"
 	"reflect"
-	"slices"
 	"strings"
 
-	"github.com/guregu/null/v6"
 	"github.com/samuelsih/golib/httpx"
 	"github.com/samuelsih/golib/httpx/pbd"
 	"github.com/samuelsih/golib/oas/spotlight"
+	"github.com/samuelsih/golib/oaspec"
 	"github.com/samuelsih/golib/reflectx"
-	"github.com/samuelsih/golib/slicex"
 )
 
 // Router registers handlers on an httpx router.
 type Router struct {
 	r    *httpx.Router
-	oapi OpenAPI
+	oapi *oaspec.OpenAPI
+	err  error
 }
 
 // New creates a Router with the given OpenAPI info.
-func New(info OAInfo) Router {
+func New(info oaspec.Info) Router {
 	r := httpx.NewRouter()
 	r.ErrorHandler(DefaultErrorHandler())
 	r.NotFound(DefaultErrorNotFound())
 
+	doc := oaspec.NewOpenAPI()
+	doc.OpenAPI = "3.1.0"
+	doc.Info = info
+
 	return Router{
 		r:    r,
-		oapi: OpenAPI{Info: info},
+		oapi: doc,
 	}
 }
 
@@ -95,11 +98,11 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 }
 
 // OpenAPIDoc returns the OpenAPI document with all registered operations.
-func (r *Router) OpenAPIDoc() (OpenAPI, error) {
-	doc := r.oapi
-	doc.Version = "3.1.0"
-
-	return doc, nil
+func (r *Router) OpenAPIDoc() (*oaspec.OpenAPI, error) {
+	if r.err != nil {
+		return nil, r.err
+	}
+	return r.oapi, nil
 }
 
 // ServeOpenAPIDoc serves the OpenAPI document and a Stoplight Elements API reference at path.
@@ -220,17 +223,30 @@ func (r *Router) Query[I any, O Responder](path string, fn func(Ctx[I]) (O, erro
 	r.r.Query(path, r.bindHandler(fn))
 }
 
-func (r *Router) operationFor[I any, O Responder](op Operation) OAOperation {
+func (r *Router) operationFor[I any, O Responder](op Operation) *oaspec.Operation {
 	operation := op.OpenAPIOperation()
 
 	if componentDefiner, ok := any((*I)(nil)).(RequestDefiner); ok {
 		schema := NewReqSchema(componentDefiner)
-		operation.Parameters = r.addRequestComponents(schema)
-		operation.RequestBody = schema.ToRequestBody()
+		if err := schema.Err(); err != nil {
+			if r.err == nil {
+				r.err = err
+			}
+		}
+		if components := schema.ParameterComponents(); len(components) > 0 {
+			if r.oapi.Components.Parameters == nil {
+				r.oapi.Components.Parameters = make(map[string]*oaspec.Parameter)
+			}
+			maps.Copy(r.oapi.Components.Parameters, components)
+		}
+		operation.Parameters = append(operation.Parameters, schema.ParameterReferences()...)
+		if requestBody := schema.RequestBody(); requestBody != nil {
+			operation.SetRequestBody(requestBody)
+		}
 	}
 
 	if componentDefiner, ok := responseDefinerFor[O](); ok {
-		operation.Responses = r.addResponseComponents(componentDefiner)
+		r.addResponseComponents(operation, componentDefiner)
 	}
 
 	return operation
@@ -285,47 +301,36 @@ func responseDefinerFor[O any]() (ResponseDefiner, bool) {
 	return definer, ok
 }
 
-func (r *Router) components() *OAComponents {
-	if !r.oapi.Components.Valid {
-		r.oapi.Components = null.ValueFrom(OAComponents{})
-	}
-
-	return &r.oapi.Components.V
-}
-
-func (r *Router) addResponseComponents(definer ResponseDefiner) OAResponses {
+func (r *Router) addResponseComponents(operation *oaspec.Operation, definer ResponseDefiner) {
 	schema := NewRespSchema(definer)
 	headers := schema.ToHeaders()
 	name := responseComponentName(definer)
 	response := schema.ToResponse()
 
-	if len(headers) == 0 && name == "" && response.Value.Description == "" && len(response.Value.Content) == 0 {
-		return nil
+	hasResponse := len(headers) > 0 || name != "" || response.Description != "" || len(response.Content) > 0
+	if !hasResponse {
+		return
 	}
 
-	components := r.components()
-
 	if len(headers) > 0 {
-		if components.Headers == nil {
-			components.Headers = make(map[string]OARefT[OAHeader], len(headers))
+		if r.oapi.Components.Headers == nil {
+			r.oapi.Components.Headers = make(map[string]*oaspec.Header)
 		}
-
-		maps.Copy(components.Headers, headers)
+		maps.Copy(r.oapi.Components.Headers, headers)
 	}
 
 	if name == "" {
-		return OAResponses{"200": response}
+		operation.AddResponse(200, response)
+		return
 	}
 
-	if components.Responses == nil {
-		components.Responses = make(map[string]OARefT[OAResponse])
+	if r.oapi.Components.Responses == nil {
+		r.oapi.Components.Responses = make(map[string]*oaspec.Response)
 	}
+	r.oapi.Components.Responses[name] = response
 
-	components.Responses[name] = response
-
-	return OAResponses{"200": OARefT[OAResponse]{Ref: &OAReference{
-		Ref: "#/components/responses/" + name,
-	}}}
+	ref := &oaspec.Response{Ref: "#/components/responses/" + name}
+	operation.AddResponse(200, ref)
 }
 
 func responseComponentName(definer ResponseDefiner) string {
@@ -337,59 +342,6 @@ func responseComponentName(definer ResponseDefiner) string {
 	return typ.Name()
 }
 
-func (r *Router) addRequestComponents(schema ReqSchema) []OARefT[OAParameter] {
-	parameters := schema.ToParameters()
-	if len(parameters) == 0 {
-		return nil
-	}
-
-	components := r.components()
-
-	if components.Parameters == nil {
-		components.Parameters = make(map[string]OARefT[OAParameter], len(parameters))
-	}
-
-	maps.Copy(components.Parameters, parameters)
-
-	return slicex.Transform(slices.Sorted(maps.Keys(parameters)), func(key string) OARefT[OAParameter] {
-		return OARefT[OAParameter]{Ref: &OAReference{
-			Ref: "#/components/parameters/" + key,
-		}}
-	})
-}
-
-func (r *Router) setOperation(path, method string, op OAOperation) {
-	if r.oapi.Paths == nil {
-		r.oapi.Paths = OAPaths{}
-	}
-
-	item, ok := r.oapi.Paths[path]
-	if !ok || item.Value == nil {
-		item = OARefT[OAPathItem]{Value: &OAPathItem{}}
-	}
-
-	value := null.ValueFrom(op)
-
-	switch method {
-	case http.MethodGet:
-		item.Value.Get = value
-	case http.MethodPost:
-		item.Value.Post = value
-	case http.MethodPut:
-		item.Value.Put = value
-	case http.MethodPatch:
-		item.Value.Patch = value
-	case http.MethodDelete:
-		item.Value.Delete = value
-	case http.MethodHead:
-		item.Value.Head = value
-	case http.MethodOptions:
-		item.Value.Options = value
-	case http.MethodTrace:
-		item.Value.Trace = value
-	default:
-		return
-	}
-
-	r.oapi.Paths[path] = item
+func (r *Router) setOperation(path, method string, op *oaspec.Operation) {
+	r.oapi.AddOperation(oaspec.HttpMethod(strings.ToLower(method)), path, op)
 }

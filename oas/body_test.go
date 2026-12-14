@@ -5,6 +5,7 @@ import (
 
 	"github.com/guregu/null/v6"
 	"github.com/samuelsih/golib/assert"
+	"github.com/samuelsih/golib/oaspec"
 )
 
 type createBody struct {
@@ -18,22 +19,21 @@ type createRequest struct {
 	Body createBody `parse:"json"`
 }
 
-func (r createRequest) DefineReqSchema(schema ReqSchema) {
-	schema.Define(ReqPropDefinition(r.Body.Name).
-		Required(true).
+func (r *createRequest) DefineReqSchema(schema *ReqSchema) {
+	body := schema.Body()
+	body.FieldFor(&r.Body.Name).
+		Required().
 		Description("Display name").
-		Example("name", "worker"),
-	)
-	schema.Define(ReqPropDefinition(r.Body.CPU).
-		Required(true).
-		Minimum(1),
-	)
-	schema.Define(ReqPropDefinition(r.Body.Tags))
-	schema.Define(ReqPropDefinition(r.Body.Owner))
+		NamedExample("name", "worker")
+	body.FieldFor(&r.Body.CPU).
+		Required().
+		Minimum(1)
+	body.FieldFor(&r.Body.Tags)
+	body.FieldFor(&r.Body.Owner)
 }
 
 func TestRouterAddsRequestBody(t *testing.T) {
-	router := New(OAInfo{Title: "test", Version: "1"})
+	router := New(testInfo("test", "1"))
 
 	router.Post("/", func(Ctx[createRequest]) (StringResp, error) {
 		return "", nil
@@ -42,76 +42,69 @@ func TestRouterAddsRequestBody(t *testing.T) {
 	doc, err := router.OpenAPIDoc()
 	assert.NoError(t, err)
 
-	body := doc.Paths["/"].Value.Post.V.RequestBody.Value
-	assert.NotNil(t, body)
-	if body == nil {
-		return
-	}
+	operation := doc.Paths.Paths["/"].Operations[oaspec.POST]
+	assert.True(t, operation.RequestBody.Valid)
 
+	body := operation.RequestBody.V
 	assert.True(t, body.Required)
 
-	schema := body.Content["application/json"].Schema.Value
-	assert.NotNil(t, schema)
-	if schema == nil {
-		return
-	}
-
-	assert.Equal(t, schema.Type, OAStrings{"object"})
+	schema := body.Content["application/json"].Schema.V
+	assert.Equal(t, schema.Type, oaspec.Types{oaspec.TypeObject})
 	assert.Equal(t, len(schema.Properties), 4)
 	assert.Equal(t, schema.Required, []string{"cpu", "name"})
 
-	name := schema.Properties["name"].Value
+	name := schema.Properties["name"]
 	assert.NotNil(t, name)
 	if name == nil {
 		return
 	}
 
-	assert.Equal(t, name.Type, OAStrings{"string"})
+	assert.Equal(t, name.Type, oaspec.Types{oaspec.TypeString})
 	assert.Equal(t, name.Description, "Display name")
 	assert.Equal(t, name.Examples, []any{"worker"})
 
-	cpu := schema.Properties["cpu"].Value
+	cpu := schema.Properties["cpu"]
 	assert.NotNil(t, cpu)
 	if cpu == nil {
 		return
 	}
 
-	assert.Equal(t, cpu.Type, OAStrings{"integer"})
+	assert.Equal(t, cpu.Type, oaspec.Types{oaspec.TypeInteger})
 	assert.Equal(t, cpu.Minimum, null.FloatFrom(1))
 
-	tags := schema.Properties["tags"].Value
+	tags := schema.Properties["tags"]
 	assert.NotNil(t, tags)
 	if tags == nil {
 		return
 	}
 
-	assert.Equal(t, tags.Type, OAStrings{"array"})
-	assert.NotNil(t, tags.Items.Value)
-	if tags.Items.Value == nil {
+	assert.Equal(t, tags.Type, oaspec.Types{oaspec.TypeArray})
+	assert.NotNil(t, tags.Items)
+	if tags.Items == nil {
 		return
 	}
 
-	assert.Equal(t, tags.Items.Value.Type, OAStrings{"string"})
+	assert.Equal(t, tags.Items.Type, oaspec.Types{oaspec.TypeString})
 
-	owner := schema.Properties["owner"].Value
+	owner := schema.Properties["owner"]
 	assert.NotNil(t, owner)
 	if owner == nil {
 		return
 	}
 
-	assert.Equal(t, owner.Type, OAStrings{"string", "null"})
+	assert.Equal(t, owner.Type, oaspec.Types{oaspec.TypeString, oaspec.TypeNull})
 }
 
 type optionalBodyRequest struct {
 	Body *createBody `parse:"json"`
 }
 
-func (r optionalBodyRequest) DefineReqSchema(schema ReqSchema) {
-	schema.Define(ReqPropDefinition(createBody{}.Name))
+func (r *optionalBodyRequest) DefineReqSchema(schema *ReqSchema) {
+	schema.Body().FieldFor(&r.Body.Name)
 }
 
 func TestRouterOptionalRequestBody(t *testing.T) {
-	router := New(OAInfo{Title: "test", Version: "1"})
+	router := New(testInfo("test", "1"))
 
 	router.Post("/", func(Ctx[optionalBodyRequest]) (StringResp, error) {
 		return "", nil
@@ -120,13 +113,9 @@ func TestRouterOptionalRequestBody(t *testing.T) {
 	doc, err := router.OpenAPIDoc()
 	assert.NoError(t, err)
 
-	body := doc.Paths["/"].Value.Post.V.RequestBody.Value
-	assert.NotNil(t, body)
-	if body == nil {
-		return
-	}
-
-	assert.False(t, body.Required)
+	operation := doc.Paths.Paths["/"].Operations[oaspec.POST]
+	assert.True(t, operation.RequestBody.Valid)
+	assert.False(t, operation.RequestBody.V.Required)
 }
 
 type machineBody struct {
@@ -138,13 +127,13 @@ type machineRequest struct {
 	Body machineBody `parse:"json"`
 }
 
-func (r machineRequest) DefineReqSchema(schema ReqSchema) {
-	schema.Define(ReqPropDefinition(r.Body.CPU))
-	schema.Define(ReqPropDefinition(r.Body.RAM))
+func (r *machineRequest) DefineReqSchema(schema *ReqSchema) {
+	schema.Body().FieldFor(&r.Body.CPU)
+	schema.Body().FieldFor(&r.Body.RAM)
 }
 
 func TestRequestBodySameTypeFields(t *testing.T) {
-	router := New(OAInfo{Title: "test", Version: "1"})
+	router := New(testInfo("test", "1"))
 
 	router.Post("/", func(Ctx[machineRequest]) (StringResp, error) {
 		return "", nil
@@ -153,24 +142,16 @@ func TestRequestBodySameTypeFields(t *testing.T) {
 	doc, err := router.OpenAPIDoc()
 	assert.NoError(t, err)
 
-	body := doc.Paths["/"].Value.Post.V.RequestBody.Value
-	assert.NotNil(t, body)
-	if body == nil {
-		return
-	}
+	operation := doc.Paths.Paths["/"].Operations[oaspec.POST]
+	assert.True(t, operation.RequestBody.Valid)
 
-	schema := body.Content["application/json"].Schema.Value
-	assert.NotNil(t, schema)
-	if schema == nil {
-		return
-	}
-
-	assert.NotNil(t, schema.Properties["cpu"].Value)
-	assert.NotNil(t, schema.Properties["ram"].Value)
+	schema := operation.RequestBody.V.Content["application/json"].Schema.V
+	assert.NotNil(t, schema.Properties["cpu"])
+	assert.NotNil(t, schema.Properties["ram"])
 }
 
 func TestRouterWithoutRequestBody(t *testing.T) {
-	router := New(OAInfo{Title: "test", Version: "1"})
+	router := New(testInfo("test", "1"))
 
 	router.Get("/", func(Ctx[definerRequest]) (StringResp, error) {
 		return "", nil
@@ -178,7 +159,7 @@ func TestRouterWithoutRequestBody(t *testing.T) {
 
 	doc, err := router.OpenAPIDoc()
 	assert.NoError(t, err)
-	assert.Nil(t, doc.Paths["/"].Value.Get.V.RequestBody.Value)
+	assert.False(t, doc.Paths.Paths["/"].Operations[oaspec.GET].RequestBody.Valid)
 }
 
 type parseOnlyRequest struct {
@@ -186,7 +167,7 @@ type parseOnlyRequest struct {
 }
 
 func TestRouterIgnoresParseTagWithoutDefiner(t *testing.T) {
-	router := New(OAInfo{Title: "test", Version: "1"})
+	router := New(testInfo("test", "1"))
 
 	router.Post("/", func(Ctx[parseOnlyRequest]) (StringResp, error) {
 		return "", nil
@@ -194,6 +175,7 @@ func TestRouterIgnoresParseTagWithoutDefiner(t *testing.T) {
 
 	doc, err := router.OpenAPIDoc()
 	assert.NoError(t, err)
-	assert.Nil(t, doc.Paths["/"].Value.Post.V.RequestBody.Value)
-	assert.False(t, doc.Components.Valid)
+	assert.False(t, doc.Paths.Paths["/"].Operations[oaspec.POST].RequestBody.Valid)
+	assert.Equal(t, len(doc.Components.Parameters), 0)
+	assert.Equal(t, len(doc.Components.Responses), 0)
 }

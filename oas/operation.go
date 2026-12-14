@@ -1,6 +1,9 @@
 package oas
 
-import "github.com/guregu/null/v6"
+import (
+	"github.com/guregu/null/v6"
+	"github.com/samuelsih/golib/oaspec"
+)
 
 // Operation describes the operation metadata for a route. Request and response
 // details are derived from the route's handler types.
@@ -8,26 +11,29 @@ type Operation struct {
 	Tags         []string
 	Summary      string
 	Description  string
-	ExternalDocs null.Value[OAExternalDocumentation]
+	ExternalDocs null.Value[oaspec.ExternalDoc]
 	OperationID  string
-	Callbacks    map[string]OARefT[OACallback]
+	Callbacks    map[string]*oaspec.Callback
 	Deprecated   bool
-	Security     []OASecurityRequirement
-	Servers      []OAServer
+	Security     []*oaspec.SecurityRequirement
+	Servers      []*oaspec.Server
 	Extensions   map[string]any
 }
 
-func (o Operation) OpenAPIOperation() OAOperation {
-	return OAOperation{
-		Tags:         o.Tags,
-		Summary:      o.Summary,
-		Description:  o.Description,
-		ExternalDocs: o.ExternalDocs,
-		OperationID:  o.OperationID,
-		Callbacks:    o.Callbacks,
-		Deprecated:   o.Deprecated,
-		Security:     o.Security,
-		Servers:      o.Servers,
-		Extensions:   o.Extensions,
+func (o Operation) OpenAPIOperation() *oaspec.Operation {
+	operation := oaspec.NewOperation(o.OperationID)
+	operation.Tags = o.Tags
+	operation.Summary = o.Summary
+	operation.Description = o.Description
+	operation.ExternalDocs = o.ExternalDocs
+	operation.Callbacks = o.Callbacks
+	operation.Deprecated = o.Deprecated
+	operation.Security = o.Security
+	operation.Servers = o.Servers
+
+	for key, value := range o.Extensions {
+		operation.AddExtension(key, value)
 	}
+
+	return operation
 }
