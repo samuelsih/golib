@@ -1,10 +1,12 @@
 package oaspec
 
 import (
+	"encoding/json/v2"
 	"regexp"
 	"testing"
 
 	"github.com/guregu/null/v6"
+	"github.com/samuelsih/golib/assert"
 )
 
 func TestSchema(t *testing.T) {
@@ -64,6 +66,35 @@ func TestSchema(t *testing.T) {
 	))
 
 	g.It("not", `{"not":{"type":"string"}}`, Not(String()))
+
+	g.It(
+		"ref",
+		`{"$ref":"#/components/schemas/User"}`,
+		&Schema{Ref: "#/components/schemas/User"},
+	)
+
+	g.It(
+		"ref with siblings",
+		`{"$ref":"#/components/schemas/User","type":["object","null"],"description":"User object"}`,
+		&Schema{
+			Ref:         "#/components/schemas/User",
+			Type:        Types{TypeObject, TypeNull},
+			Description: "User object",
+		},
+	)
+
+	refWithSummary := &Schema{
+		Ref:         "#/components/schemas/User",
+		RefSummary:  "User schema",
+		Type:        Types{TypeObject},
+		Description: "User object",
+	}
+	refWithSummary.AddExtension("x-note", "yes")
+	g.It(
+		"ref with summary, description, and extension",
+		`{"$ref":"#/components/schemas/User","summary":"User schema","type":"object","description":"User object","x-note":"yes"}`,
+		refWithSummary,
+	)
 
 	validation := &SchemaValidation{
 		MultipleOf:       null.FloatFrom(2.0),
@@ -129,4 +160,18 @@ func TestSchema(t *testing.T) {
 	)
 
 	g.Run(t)
+}
+
+func TestSchemaRefUnmarshalDescription(t *testing.T) {
+	var schema Schema
+	err := json.Unmarshal([]byte(`{"$ref":"#/components/schemas/User","description":"User object"}`), &schema)
+	assert.NoError(t, err)
+
+	assert.Equal(t, schema.Ref, "#/components/schemas/User")
+	assert.Equal(t, schema.RefDescription, "")
+	assert.Equal(t, schema.Description, "User object")
+
+	data, err := json.Marshal(schema, json.Deterministic(true))
+	assert.NoError(t, err)
+	assert.Equal(t, string(data), `{"$ref":"#/components/schemas/User","description":"User object"}`)
 }

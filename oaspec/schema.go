@@ -134,20 +134,40 @@ type Schema struct {
 }
 
 func (s Schema) MarshalJSON() ([]byte, error) {
-	return marshalReference(s.Reference, struct {
+	described := s.SchemaObject
+	if described.Description == "" {
+		described.Description = s.RefDescription
+	}
+
+	if s.Ref == "" {
+		return json.Marshal(struct {
+			SchemaObject
+			Extensions map[string]any `json:",embed"`
+		}{described, s.SpecExtensions.Extensions}, json.Deterministic(true))
+	}
+
+	return json.Marshal(struct {
+		Ref     string `json:"$ref"`
+		Summary string `json:"summary,omitzero"`
 		SchemaObject
 		Extensions map[string]any `json:",embed"`
-	}{s.SchemaObject, s.SpecExtensions.Extensions})
+	}{s.Ref, s.RefSummary, described, s.SpecExtensions.Extensions}, json.Deterministic(true))
 }
 
 func (s *Schema) UnmarshalJSON(data []byte) error {
 	var value struct {
+		Ref     string `json:"$ref"`
+		Summary string `json:"summary"`
 		SchemaObject
 		Extensions map[string]any `json:",embed"`
 	}
-	found, err := unmarshalReference(data, &s.Reference, &value)
-	if err != nil || found {
+	if err := json.Unmarshal(data, &value); err != nil {
 		return err
+	}
+
+	s.Reference = Reference{
+		Ref:        value.Ref,
+		RefSummary: value.Summary,
 	}
 	s.SchemaObject = value.SchemaObject
 	s.SpecExtensions.Extensions = filterExtensions(value.Extensions)
