@@ -16,6 +16,7 @@ on:
       - "reflectx/v*"
       - "slicex/v*"
       - "oas/v*"
+      - "oaspec/v*"
       - "sqlmigration/v*"
       - "sqlmigration/pgx/v*"
       - "sqlmigration/cmd/sqlmigrate/v*"
