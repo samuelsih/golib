@@ -165,10 +165,6 @@ func (o *WithExamples) AddExample(name string, e *Example) {
 	o.Examples[name] = e
 }
 
-func NewExample() *Example {
-	return &Example{}
-}
-
 type Example struct {
 	Reference
 	ExampleObject

@@ -36,11 +36,19 @@ func ExampleOpenAPI() {
 
 	openapi.AddServer(NewServer("http://petstore.swagger.io/v1"))
 
+	name := String().
+		WithDesc("The name of the pet").
+		WithValidation(&SchemaValidation{
+			MinLength: null.ValueFrom(uint64(1)),
+			MaxLength: null.ValueFrom(uint64(32)),
+		})
+	name.Example = "doggie"
+
 	openapi.AddSchema("Pet", ObjectOf(Props{
-		"id":   Long(),
-		"name": String(),
-		"tag":  String(),
-	}, "id", "name"))
+		"id":   Long().WithDesc("The unique identifier of the pet"),
+		"name": name,
+		"tag":  String().WithDesc("The category of the pet"),
+	}, "id", "name").WithTitle("Pet"))
 
 	openapi.AddSchema("Pets", ItemsOf(openapi.RefSchema("Pet")))
 
@@ -216,17 +224,24 @@ func ExampleOpenAPI() {
 					]
 				},
 				"Pet": {
+					"title": "Pet",
 					"type": "object",
 					"properties": {
 						"id": {
 							"type": "integer",
-							"format": "int64"
+							"format": "int64",
+							"description": "The unique identifier of the pet"
 						},
 						"name": {
-							"type": "string"
+							"type": "string",
+							"maxLength": 32,
+							"minLength": 1,
+							"description": "The name of the pet",
+							"example": "doggie"
 						},
 						"tag": {
-							"type": "string"
+							"type": "string",
+							"description": "The category of the pet"
 						}
 					},
 					"required": [

@@ -15,7 +15,7 @@ func TestMediaType(t *testing.T) {
 		m := NewMediaTypeWithSchema(String())
 		m.Example = "some string"
 
-		ex := NewExample()
+		ex := new(Example)
 		ex.Value = "string"
 		ex.ExternalValue = "string"
 

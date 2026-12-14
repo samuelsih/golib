@@ -32,7 +32,7 @@ func TestComponents(t *testing.T) {
 	components.AddSchema("key", String())
 	components.AddSchema("nothing", nil)
 
-	components.AddExample("key", NewExample())
+	components.AddExample("key", new(Example))
 	components.AddExample("nothing", nil)
 
 	components.AddRequestBody("key", NewRequestBody("desc", false))
