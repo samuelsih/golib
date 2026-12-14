@@ -1,4 +1,4 @@
-package oas
+package oaspec
 
 import "github.com/guregu/null/v6"
 

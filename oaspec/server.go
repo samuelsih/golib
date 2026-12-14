@@ -1,4 +1,4 @@
-package oas
+package oaspec
 
 func NewServer(url string) *Server {
 	s := &Server{}
