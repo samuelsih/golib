@@ -42,14 +42,17 @@ type paramState struct {
 }
 
 type schemaNode struct {
-	state  *reqSchemaState
-	schema *oaspec.Schema
-	typ    reflect.Type
-	base   reflect.Value
+	errSink func(error)
+	schema  *oaspec.Schema
+	typ     reflect.Type
+	base    reflect.Value
 }
 
 func (n *schemaNode) setErr(err error) {
-	n.state.setErr(err)
+	if n == nil || n.errSink == nil {
+		return
+	}
+	n.errSink(err)
 }
 
 // NewReqSchema builds the request schema for definer. A nil pointer is replaced
@@ -157,7 +160,7 @@ func (r *ReqSchema) Body() *ObjectSchema {
 	}
 
 	node := &schemaNode{
-		state: r.state,
+		errSink: r.state.setErr,
 		schema: &oaspec.Schema{
 			Type:       oaspec.Types{oaspec.TypeObject},
 			Properties: make(map[string]*oaspec.Schema),
@@ -182,7 +185,7 @@ func (r *ReqSchema) Form() *FormSchema {
 			return &FormSchema{}
 		}
 		r.state.formRoot = &schemaNode{
-			state: r.state,
+			errSink: r.state.setErr,
 			schema: &oaspec.Schema{
 				Type:       oaspec.Types{oaspec.TypeObject},
 				Properties: make(map[string]*oaspec.Schema),
@@ -529,10 +532,10 @@ func (o *ObjectSchema) ObjectFor[S any](field any, build func(*ObjectSchema, *S)
 	sample := new(S)
 	if build != nil {
 		build(&ObjectSchema{node: &schemaNode{
-			state:  o.node.state,
-			schema: propSchema,
-			typ:    reflect.TypeFor[S](),
-			base:   reflect.ValueOf(sample).Elem(),
+			errSink: o.node.errSink,
+			schema:  propSchema,
+			typ:     reflect.TypeFor[S](),
+			base:    reflect.ValueOf(sample).Elem(),
 		}}, sample)
 	}
 	return newFieldSchema[any](parent, propSchema, name)
@@ -540,10 +543,10 @@ func (o *ObjectSchema) ObjectFor[S any](field any, build func(*ObjectSchema, *S)
 
 func (o *ObjectSchema) buildObject(schema *oaspec.Schema, typ reflect.Type, build func(*ObjectSchema)) {
 	build(&ObjectSchema{node: &schemaNode{
-		state:  o.node.state,
-		schema: schema,
-		typ:    typ,
-		base:   reflect.New(typ).Elem(),
+		errSink: o.node.errSink,
+		schema:  schema,
+		typ:     typ,
+		base:    reflect.New(typ).Elem(),
 	}})
 }
 
@@ -579,10 +582,10 @@ func (o *ObjectSchema) ArrayFor[S any](field any, build func(*ObjectSchema, *S))
 	sample := new(S)
 	if build != nil {
 		build(&ObjectSchema{node: &schemaNode{
-			state:  o.node.state,
-			schema: items,
-			typ:    reflect.TypeFor[S](),
-			base:   reflect.ValueOf(sample).Elem(),
+			errSink: o.node.errSink,
+			schema:  items,
+			typ:     reflect.TypeFor[S](),
+			base:    reflect.ValueOf(sample).Elem(),
 		}}, sample)
 	}
 	return newFieldSchema[any](parent, propSchema, name)
@@ -642,10 +645,10 @@ func (o *ObjectSchema) MapFor[S any](field any, build func(*ObjectSchema, *S)) *
 	sample := new(S)
 	if build != nil {
 		build(&ObjectSchema{node: &schemaNode{
-			state:  o.node.state,
-			schema: values,
-			typ:    reflect.TypeFor[S](),
-			base:   reflect.ValueOf(sample).Elem(),
+			errSink: o.node.errSink,
+			schema:  values,
+			typ:     reflect.TypeFor[S](),
+			base:    reflect.ValueOf(sample).Elem(),
 		}}, sample)
 	}
 	return newFieldSchema[any](parent, propSchema, name)
@@ -785,6 +788,7 @@ type FieldSchema[T any] struct {
 type valueSchema[T any] struct {
 	schema       *oaspec.Schema
 	param        *oaspec.Parameter
+	header       *oaspec.Header
 	markRequired func()
 }
 
@@ -820,17 +824,25 @@ func ensurePropertyParent(parent *oaspec.Schema, name string, typ reflect.Type) 
 }
 
 func (s *valueSchema[T]) Schema(value *oaspec.Schema) *valueSchema[T] {
-	*s.schema = *value
+	if value != nil {
+		*s.schema = *value
+	}
 	if s.param != nil {
 		s.param.SetSchema(s.schema)
+	}
+	if s.header != nil {
+		s.header.SetSchema(s.schema)
 	}
 	return s
 }
 
 func (s *valueSchema[T]) Description(value string) *valueSchema[T] {
-	if s.param != nil {
+	switch {
+	case s.param != nil:
 		s.param.Description = value
-	} else {
+	case s.header != nil:
+		s.header.Description = value
+	default:
 		s.schema.Description = value
 	}
 	return s
@@ -840,6 +852,9 @@ func (s *valueSchema[T]) Required() *valueSchema[T] {
 	if s.param != nil {
 		s.param.Required = true
 	}
+	if s.header != nil {
+		s.header.Required = true
+	}
 	if s.markRequired != nil {
 		s.markRequired()
 	}
@@ -847,6 +862,10 @@ func (s *valueSchema[T]) Required() *valueSchema[T] {
 }
 
 func (s *valueSchema[T]) Nullable() *valueSchema[T] {
+	if s.schema.Ref != "" {
+		*s.schema = *withNullableSchema(s.schema)
+		return s
+	}
 	if !s.schema.Type.Has(oaspec.TypeNull) {
 		s.schema.Type = append(s.schema.Type, oaspec.TypeNull)
 	}
@@ -856,6 +875,9 @@ func (s *valueSchema[T]) Nullable() *valueSchema[T] {
 func (s *valueSchema[T]) Deprecated() *valueSchema[T] {
 	if s.param != nil {
 		s.param.Deprecated = true
+	}
+	if s.header != nil {
+		s.header.Deprecated = true
 	}
 	s.schema.Deprecated = true
 	return s
@@ -867,32 +889,46 @@ func (s *valueSchema[T]) Default(value T) *valueSchema[T] {
 }
 
 func (s *valueSchema[T]) Example(value T) *valueSchema[T] {
-	if s.param != nil {
+	switch {
+	case s.param != nil:
 		s.param.Example = value
-	} else {
+	case s.header != nil:
+		s.header.Example = value
+	default:
 		s.schema.Example = value
 	}
 	return s
 }
 
 func (s *valueSchema[T]) NamedExample(name string, value T) *valueSchema[T] {
-	if s.param != nil {
+	switch {
+	case s.param != nil:
 		if name == "" {
 			name = nextExampleName(s.param.Examples)
 		}
 		s.param.AddExample(name, &oaspec.Example{Value: value})
-	} else {
+	case s.header != nil:
+		if name == "" {
+			name = nextExampleName(s.header.Examples)
+		}
+		s.header.AddExample(name, &oaspec.Example{Value: value})
+	default:
 		s.schema.Examples = append(s.schema.Examples, value)
 	}
 	return s
 }
 
 func (s *valueSchema[T]) Examples(values ...T) *valueSchema[T] {
-	if s.param != nil {
+	switch {
+	case s.param != nil:
 		for _, value := range values {
 			s.param.AddExample(nextExampleName(s.param.Examples), &oaspec.Example{Value: value})
 		}
-	} else {
+	case s.header != nil:
+		for _, value := range values {
+			s.header.AddExample(nextExampleName(s.header.Examples), &oaspec.Example{Value: value})
+		}
+	default:
 		for _, value := range values {
 			s.schema.Examples = append(s.schema.Examples, value)
 		}
@@ -1037,11 +1073,16 @@ func (s *valueSchema[T]) WriteOnly(value bool) *valueSchema[T] {
 }
 
 func (s *valueSchema[T]) Extensions(value map[string]any) *valueSchema[T] {
-	if s.param != nil {
+	switch {
+	case s.param != nil:
 		for key, item := range value {
 			s.param.AddExtension(key, item)
 		}
-	} else {
+	case s.header != nil:
+		for key, item := range value {
+			s.header.AddExtension(key, item)
+		}
+	default:
 		for key, item := range value {
 			s.schema.AddExtension(key, item)
 		}

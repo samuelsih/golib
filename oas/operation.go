@@ -8,16 +8,18 @@ import (
 // Operation describes the operation metadata for a route. Request and response
 // details are derived from the route's handler types.
 type Operation struct {
-	Tags         []string
-	Summary      string
-	Description  string
-	ExternalDocs null.Value[oaspec.ExternalDoc]
-	OperationID  string
-	Callbacks    map[string]*oaspec.Callback
-	Deprecated   bool
-	Security     []*oaspec.SecurityRequirement
-	Servers      []*oaspec.Server
-	Extensions   map[string]any
+	// SuccessStatus is the success response status code. Zero means 200.
+	SuccessStatus int
+	Tags          []string
+	Summary       string
+	Description   string
+	ExternalDocs  null.Value[oaspec.ExternalDoc]
+	OperationID   string
+	Callbacks     map[string]*oaspec.Callback
+	Deprecated    bool
+	Security      []*oaspec.SecurityRequirement
+	Servers       []*oaspec.Server
+	Extensions    map[string]any
 }
 
 func (o Operation) OpenAPIOperation() *oaspec.Operation {

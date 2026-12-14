@@ -179,12 +179,310 @@ func (r *definerRequest) DefineReqSchema(schema *ReqSchema) {
 	schema.QueryParamFor(&r.Name)
 }
 
+type responseUser struct {
+	ID    int      `json:"id"`
+	Name  string   `json:"name"`
+	Email *string  `json:"email,omitempty"`
+	Tags  []string `json:"tags,omitempty"`
+}
+
+func (u *responseUser) DefineRespSchema(s *RespSchema) {
+	s.Body().FieldFor(&u.ID).Description("user identifier")
+}
+
+func TestRouterInfersJSONResponseBody(t *testing.T) {
+	router := New(testInfo("test", "1"))
+
+	router.Get("/", func(Ctx[definerRequest]) (JSONResp[responseUser], error) {
+		return JSONResp[responseUser]{}, nil
+	}, Operation{})
+
+	doc, err := router.OpenAPIDoc()
+	assert.NoError(t, err)
+
+	userSchema := doc.Components.Schemas["responseUser"]
+	assert.NotNil(t, userSchema)
+	if userSchema == nil {
+		return
+	}
+
+	assert.Equal(t, userSchema.Type, oaspec.Types{oaspec.TypeObject})
+	assert.Equal(t, userSchema.Required, []string{"id", "name"})
+	assert.Equal(t, len(userSchema.Properties), 4)
+
+	id := userSchema.Properties["id"]
+	assert.NotNil(t, id)
+	if id == nil {
+		return
+	}
+	assert.Equal(t, id.Type, oaspec.Types{oaspec.TypeInteger})
+	assert.Equal(t, id.Description, "user identifier")
+
+	email := userSchema.Properties["email"]
+	assert.NotNil(t, email)
+	if email == nil {
+		return
+	}
+	assert.Equal(t, email.Type, oaspec.Types{oaspec.TypeString, oaspec.TypeNull})
+
+	tags := userSchema.Properties["tags"]
+	assert.NotNil(t, tags)
+	if tags == nil {
+		return
+	}
+	assert.Equal(t, tags.Type, oaspec.Types{oaspec.TypeArray})
+	assert.NotNil(t, tags.Items)
+	if tags.Items == nil {
+		return
+	}
+	assert.Equal(t, tags.Items.Type, oaspec.Types{oaspec.TypeString})
+
+	assert.Equal(t, len(doc.Components.Responses), 0)
+
+	operation := doc.Paths.Paths["/"].Operations[oaspec.GET]
+	response := operation.Responses.Responses["200"]
+	assert.NotNil(t, response)
+	if response == nil {
+		return
+	}
+	assert.Equal(t, response.Ref, "")
+	assert.Equal(t, response.Description, http.StatusText(http.StatusOK))
+	assert.Equal(t, response.Content["application/json"].Schema.V.Ref, "#/components/schemas/responseUser")
+
+	assert.Equal(t, len(doc.Paths.Paths["/"].Operations[oaspec.GET].Parameters), 1)
+}
+
+type responseAddress struct {
+	Street string `json:"street"`
+}
+
+type responseProfile struct {
+	Address responseAddress `json:"address"`
+}
+
+func (p *responseProfile) DefineRespSchema(s *RespSchema) {
+	s.Body().FieldFor(&p.Address).Description("mailing address")
+}
+
+func TestRouterAddsDescriptionToReferencedSchema(t *testing.T) {
+	router := New(testInfo("test", "1"))
+
+	router.Get("/profile", func(Ctx[definerRequest]) (JSONResp[responseProfile], error) {
+		return JSONResp[responseProfile]{}, nil
+	}, Operation{})
+
+	doc, err := router.OpenAPIDoc()
+	assert.NoError(t, err)
+
+	profile := doc.Components.Schemas["responseProfile"]
+	assert.NotNil(t, profile)
+	if profile == nil {
+		return
+	}
+
+	address := profile.Properties["address"]
+	assert.NotNil(t, address)
+	if address == nil {
+		return
+	}
+	assert.Equal(t, address.Ref, "#/components/schemas/responseAddress")
+	assert.Equal(t, address.Description, "mailing address")
+}
+
+type meResponse struct {
+	JSONResp[responseUser]
+	Session   http.Cookie `cookie:"session"`
+	RequestID string      `header:"X-Request-Id"`
+}
+
+func (r *meResponse) DefineRespSchema(s *RespSchema) {
+	s.Description("current user")
+
+	s.HeaderFor(&r.RequestID).
+		Description("request identifier")
+	s.CookieFor(&r.Session).
+		Description("session cookie")
+}
+
+func TestRouterReusesPayloadSchemaInWrapper(t *testing.T) {
+	router := New(testInfo("test", "1"))
+
+	router.Get("/me", func(Ctx[definerRequest]) (meResponse, error) {
+		return meResponse{}, nil
+	}, Operation{})
+
+	doc, err := router.OpenAPIDoc()
+	assert.NoError(t, err)
+
+	userSchema := doc.Components.Schemas["responseUser"]
+	assert.NotNil(t, userSchema)
+	if userSchema == nil {
+		return
+	}
+	assert.Equal(t, userSchema.Properties["id"].Description, "user identifier")
+
+	response := doc.Components.Responses["meResponse"]
+	assert.NotNil(t, response)
+	if response == nil {
+		return
+	}
+
+	assert.Equal(t, response.Description, "current user")
+	assert.Equal(t, response.Content["application/json"].Schema.V.Ref, "#/components/schemas/responseUser")
+
+	requestID := response.Headers["X-Request-Id"]
+	assert.NotNil(t, requestID)
+	if requestID == nil {
+		return
+	}
+	assert.Equal(t, requestID.Description, "request identifier")
+	assert.True(t, requestID.Required)
+	assert.True(t, requestID.Schema.Valid)
+	if requestID.Schema.Valid {
+		assert.Equal(t, requestID.Schema.V.Type, oaspec.Types{oaspec.TypeString})
+	}
+
+	session := response.Headers["Set-Cookie"]
+	assert.NotNil(t, session)
+	if session == nil {
+		return
+	}
+	assert.Equal(t, session.Description, "session cookie")
+	assert.True(t, session.Schema.Valid)
+	assert.Equal(t, session.Schema.V.Type, oaspec.Types{oaspec.TypeString})
+
+	responses := doc.Paths.Paths["/me"].Operations[oaspec.GET].Responses.Responses
+	assert.Equal(t, responses["200"].Ref, "#/components/responses/meResponse")
+}
+
+type autoEnvelopeResponse struct {
+	JSONResp[responseUser]
+	RequestID string      `header:"X-Request-Id"`
+	Session   http.Cookie `cookie:"session"`
+}
+
+func TestRouterInfersWrapperHeadersAndCookies(t *testing.T) {
+	router := New(testInfo("test", "1"))
+
+	router.Get("/auto", func(Ctx[definerRequest]) (autoEnvelopeResponse, error) {
+		return autoEnvelopeResponse{}, nil
+	}, Operation{})
+
+	doc, err := router.OpenAPIDoc()
+	assert.NoError(t, err)
+
+	response := doc.Components.Responses["autoEnvelopeResponse"]
+	assert.NotNil(t, response)
+	if response == nil {
+		return
+	}
+	assert.Equal(t, response.Description, http.StatusText(http.StatusOK))
+
+	requestID := response.Headers["X-Request-Id"]
+	assert.NotNil(t, requestID)
+	if requestID == nil {
+		return
+	}
+	assert.True(t, requestID.Required)
+	assert.True(t, requestID.Schema.Valid)
+	assert.Equal(t, requestID.Schema.V.Type, oaspec.Types{oaspec.TypeString})
+
+	session := response.Headers["Set-Cookie"]
+	assert.NotNil(t, session)
+	if session == nil {
+		return
+	}
+	assert.Equal(t, session.Description, "session")
+	assert.True(t, session.Schema.Valid)
+	assert.Equal(t, session.Schema.V.Type, oaspec.Types{oaspec.TypeString})
+	assert.Equal(t, response.Content["application/json"].Schema.V.Ref, "#/components/schemas/responseUser")
+}
+
+type responseNode struct {
+	Name string        `json:"name"`
+	Next *responseNode `json:"next,omitempty"`
+}
+
+func TestRouterInfersRecursiveResponseSchema(t *testing.T) {
+	router := New(testInfo("test", "1"))
+
+	router.Get("/node", func(Ctx[definerRequest]) (JSONResp[responseNode], error) {
+		return JSONResp[responseNode]{}, nil
+	}, Operation{})
+
+	doc, err := router.OpenAPIDoc()
+	assert.NoError(t, err)
+
+	nodeSchema := doc.Components.Schemas["responseNode"]
+	assert.NotNil(t, nodeSchema)
+	if nodeSchema == nil {
+		return
+	}
+	assert.Equal(t, nodeSchema.Required, []string{"name"})
+
+	next := nodeSchema.Properties["next"]
+	assert.NotNil(t, next)
+	if next == nil {
+		return
+	}
+	assert.Equal(t, len(next.AnyOf), 2)
+	if len(next.AnyOf) != 2 {
+		return
+	}
+	assert.Equal(t, next.AnyOf[0].Ref, "#/components/schemas/responseNode")
+	assert.Equal(t, next.AnyOf[1].Type, oaspec.Types{oaspec.TypeNull})
+}
+
+func TestRouterInfersResponseArray(t *testing.T) {
+	router := New(testInfo("test", "1"))
+
+	router.Get("/users", func(Ctx[definerRequest]) (JSONResp[[]responseUser], error) {
+		return JSONResp[[]responseUser]{}, nil
+	}, Operation{})
+
+	doc, err := router.OpenAPIDoc()
+	assert.NoError(t, err)
+
+	operation := doc.Paths.Paths["/users"].Operations[oaspec.GET]
+	schema := operation.Responses.Responses["200"].Content["application/json"].Schema.V
+	assert.Equal(t, schema.Type, oaspec.Types{oaspec.TypeArray})
+	assert.NotNil(t, schema.Items)
+	if schema.Items == nil {
+		return
+	}
+	assert.Equal(t, schema.Items.Ref, "#/components/schemas/responseUser")
+	assert.NotNil(t, doc.Components.Schemas["responseUser"])
+}
+
+type definerResponse struct {
+	RequestID string `header:"x-request-id"`
+	Limit     int    `header:"x-ratelimit-limit"`
+}
+
+func (definerResponse) WriteResponse(http.ResponseWriter, *http.Request) error {
+	return nil
+}
+
+func (r *definerResponse) DefineRespSchema(s *RespSchema) {
+	s.Description("created")
+
+	s.HeaderFor(&r.RequestID).
+		Description("request identifier").
+		Required()
+
+	s.HeaderFor(&r.Limit).
+		Default(100).
+		Example(100)
+
+	s.Content("application/json").Schema(oaspec.ObjectOf(nil))
+}
+
 func TestRouterAddsComponentResponses(t *testing.T) {
 	router := New(testInfo("test", "1"))
 
 	router.Get("/", func(Ctx[definerRequest]) (definerResponse, error) {
 		return definerResponse{}, nil
-	}, Operation{})
+	}, Operation{SuccessStatus: http.StatusCreated})
 
 	doc, err := router.OpenAPIDoc()
 	assert.NoError(t, err)
@@ -199,61 +497,31 @@ func TestRouterAddsComponentResponses(t *testing.T) {
 
 	responses := doc.Paths.Paths["/"].Operations[oaspec.GET].Responses.Responses
 	assert.Equal(t, len(responses), 1)
-	assert.NotNil(t, responses["200"])
-	if responses["200"] == nil {
+	assert.NotNil(t, responses["201"])
+	if responses["201"] == nil {
 		return
 	}
 
-	assert.Equal(t, responses["200"].Ref, "#/components/responses/definerResponse")
+	assert.Equal(t, responses["201"].Ref, "#/components/responses/definerResponse")
 }
 
-type definerResponse struct {
-	RequestID string
-	Limit     int
-}
+func TestNewRespSchemaInfersEmbeddedResponder(t *testing.T) {
+	schema := NewRespSchema(&meResponse{})
+	assert.NoError(t, schema.Err())
 
-func (definerResponse) WriteResponse(http.ResponseWriter, *http.Request) error {
-	return nil
-}
-
-func (r definerResponse) DefineRespSchema(s RespSchema) {
-	s.Description("created")
-
-	s.Headers("x-request-id", RespPropDefinition(r.RequestID)).
-		Description("request identifier").
-		Required(true)
-
-	s.Headers("x-ratelimit-limit", RespPropDefinition(r.Limit)).
-		Default(100).
-		Example("default", 100)
-
-	s.Content("application/json", oaspec.NewMediaTypeWithSchema(oaspec.ObjectOf(nil)))
+	response := schema.ToResponse()
+	assert.NotNil(t, response.Content["application/json"])
+	if response.Content["application/json"] == nil {
+		return
+	}
+	assert.Equal(t, response.Content["application/json"].Schema.V.Ref, "#/components/schemas/responseUser")
+	assert.NotNil(t, response.Headers["X-Request-Id"])
+	assert.NotNil(t, response.Headers["Set-Cookie"])
 }
 
 func TestNewRespSchema(t *testing.T) {
-	schema := NewRespSchema(definerResponse{RequestID: "abc"})
-
-	headers := schema.ToHeaders()
-	assert.Equal(t, len(headers), 2)
-
-	requestID := headers["x-request-id"]
-	assert.NotNil(t, requestID)
-	if requestID == nil {
-		return
-	}
-
-	assert.Equal(t, requestID.Description, "request identifier")
-	assert.True(t, requestID.Required)
-
-	limit := headers["x-ratelimit-limit"]
-	assert.NotNil(t, limit)
-	if limit == nil {
-		return
-	}
-
-	assert.True(t, limit.Schema.Valid)
-	assert.Equal(t, limit.Schema.V.Default, 100)
-	assert.Equal(t, len(limit.Examples), 1)
+	schema := NewRespSchema(&definerResponse{RequestID: "abc"})
+	assert.NoError(t, schema.Err())
 
 	response := schema.ToResponse()
 	assert.NotNil(t, response)
@@ -263,6 +531,28 @@ func TestNewRespSchema(t *testing.T) {
 
 	assert.Equal(t, response.Description, "created")
 	assert.Equal(t, len(response.Headers), 2)
+
+	requestID := response.Headers["x-request-id"]
+	assert.NotNil(t, requestID)
+	if requestID == nil {
+		return
+	}
+
+	assert.Equal(t, requestID.Description, "request identifier")
+	assert.True(t, requestID.Required)
+	assert.True(t, requestID.Schema.Valid)
+
+	limit := response.Headers["x-ratelimit-limit"]
+	assert.NotNil(t, limit)
+	if limit == nil {
+		return
+	}
+
+	assert.True(t, limit.Schema.Valid)
+	if limit.Schema.Valid {
+		assert.Equal(t, limit.Schema.V.Default, 100)
+	}
+	assert.Equal(t, limit.Example, 100)
 	assert.True(t, response.Content["application/json"].Schema.Valid)
 }
 
@@ -270,28 +560,38 @@ func TestNewRespSchemaNilPointer(t *testing.T) {
 	var definer *definerResponse
 
 	schema := NewRespSchema(definer)
-	assert.NotNil(t, schema.ToResponse())
-	assert.NotNil(t, schema.ToHeaders()["x-request-id"])
+	response := schema.ToResponse()
+	assert.NotNil(t, response)
+	if response == nil {
+		return
+	}
+	assert.NotNil(t, response.Headers["x-request-id"])
 }
 
 func TestNewRespSchemaNil(t *testing.T) {
 	schema := NewRespSchema(nil)
-	assert.NotNil(t, schema.ToResponse())
-	assert.Equal(t, len(schema.ToHeaders()), 0)
+	response := schema.ToResponse()
+	assert.NotNil(t, response)
+	if response == nil {
+		return
+	}
+	assert.Equal(t, len(response.Headers), 0)
+	assert.Equal(t, response.Description, http.StatusText(http.StatusOK))
 }
 
 type emptyResponse struct{}
 
-func (emptyResponse) DefineRespSchema(RespSchema) {}
+func (*emptyResponse) DefineRespSchema(*RespSchema) {}
 
 func TestRespSchemaHeadersChain(t *testing.T) {
-	schema := NewRespSchema(emptyResponse{})
+	schema := NewRespSchema(&emptyResponse{})
 
-	schema.Headers("x-request-id", RespPropDefinition("")).
+	schema.Header("x-request-id").
 		Description("request identifier").
-		Required(true)
+		Required()
 
-	header := schema.ToHeaders()["x-request-id"]
+	response := schema.ToResponse()
+	header := response.Headers["x-request-id"]
 	assert.NotNil(t, header)
 	if header == nil {
 		return

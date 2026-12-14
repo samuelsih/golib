@@ -14,14 +14,14 @@ import (
 	"github.com/samuelsih/golib/httpx/pbd"
 	"github.com/samuelsih/golib/oas/spotlight"
 	"github.com/samuelsih/golib/oaspec"
-	"github.com/samuelsih/golib/reflectx"
 )
 
 // Router registers handlers on an httpx router.
 type Router struct {
-	r    *httpx.Router
-	oapi *oaspec.OpenAPI
-	err  error
+	r           *httpx.Router
+	oapi        *oaspec.OpenAPI
+	err         error
+	schemaNames map[reflect.Type]string
 }
 
 // New creates a Router with the given OpenAPI info.
@@ -35,8 +35,9 @@ func New(info oaspec.Info) Router {
 	doc.Info = info
 
 	return Router{
-		r:    r,
-		oapi: doc,
+		r:           r,
+		oapi:        doc,
+		schemaNames: make(map[reflect.Type]string),
 	}
 }
 
@@ -245,9 +246,7 @@ func (r *Router) operationFor[I any, O Responder](op Operation) *oaspec.Operatio
 		}
 	}
 
-	if componentDefiner, ok := responseDefinerFor[O](); ok {
-		r.addResponseComponents(operation, componentDefiner)
-	}
+	r.addResponseFor[O](operation, op)
 
 	return operation
 }
@@ -289,56 +288,61 @@ func transformResponse[O any](out *O, w http.ResponseWriter) error {
 	return nil
 }
 
-func responseDefinerFor[O any]() (ResponseDefiner, bool) {
-	if definer, ok := any((*O)(nil)).(ResponseDefiner); ok {
-		return definer, true
+func (r *Router) addResponseFor[O any](operation *oaspec.Operation, op Operation) {
+	schema := r.resolveResponseSchema[O]()
+	if err := schema.Err(); err != nil {
+		if r.err == nil {
+			r.err = err
+		}
 	}
 
-	var value O
+	status := op.SuccessStatus
+	if status == 0 {
+		status = http.StatusOK
+	}
+	if status < 100 || status > 599 {
+		if r.err == nil {
+			r.err = fmt.Errorf("oas: invalid success status %d", status)
+		}
+		status = http.StatusOK
+	}
 
-	definer, ok := any(value).(ResponseDefiner)
-
-	return definer, ok
-}
-
-func (r *Router) addResponseComponents(operation *oaspec.Operation, definer ResponseDefiner) {
-	schema := NewRespSchema(definer)
-	headers := schema.ToHeaders()
-	name := responseComponentName(definer)
+	if schema.state != nil && schema.state.description == "" {
+		description := http.StatusText(status)
+		if description == "" {
+			description = fmt.Sprintf("%d", status)
+		}
+		schema.state.description = description
+	}
 	response := schema.ToResponse()
 
-	hasResponse := len(headers) > 0 || name != "" || response.Description != "" || len(response.Content) > 0
-	if !hasResponse {
-		return
-	}
-
-	if len(headers) > 0 {
-		if r.oapi.Components.Headers == nil {
-			r.oapi.Components.Headers = make(map[string]*oaspec.Header)
-		}
-		maps.Copy(r.oapi.Components.Headers, headers)
-	}
-
+	name := responseComponentNameFor[O]()
 	if name == "" {
-		operation.AddResponse(200, response)
+		operation.AddResponse(status, response)
 		return
 	}
 
-	if r.oapi.Components.Responses == nil {
-		r.oapi.Components.Responses = make(map[string]*oaspec.Response)
-	}
-	r.oapi.Components.Responses[name] = response
-
+	r.oapi.Components.AddResponse(name, response)
 	ref := &oaspec.Response{Ref: "#/components/responses/" + name}
-	operation.AddResponse(200, ref)
+	operation.AddResponse(status, ref)
 }
 
-func responseComponentName(definer ResponseDefiner) string {
-	typ := reflectx.Indirect(reflect.TypeOf(definer))
-	if typ == nil {
+func responseComponentNameFor[O any]() string {
+	typ := reflect.TypeFor[O]()
+	for typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	if typ == nil || typ.Name() == "" || strings.Contains(typ.Name(), "[") {
 		return ""
 	}
 
+	builtin := typ.PkgPath() == "github.com/samuelsih/golib/oas"
+	if builtin {
+		switch typ.Name() {
+		case "NoopResp", "JSONResp", "ByteResp", "StringResp", "HTMLResp", "SSEResp", "OctetStreamResp":
+			return ""
+		}
+	}
 	return typ.Name()
 }
 
