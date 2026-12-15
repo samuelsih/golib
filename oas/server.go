@@ -18,10 +18,10 @@ import (
 
 // Router registers handlers on an httpx router.
 type Router struct {
-	r           *httpx.Router
-	oapi        *oaspec.OpenAPI
-	err         error
-	schemaNames map[reflect.Type]string
+	r       *httpx.Router
+	oapi    *oaspec.OpenAPI
+	err     error
+	schemas *responseSchemaRegistry
 }
 
 // New creates a Router with the given OpenAPI info.
@@ -35,9 +35,9 @@ func New(info oaspec.Info) Router {
 	doc.Info = info
 
 	return Router{
-		r:           r,
-		oapi:        doc,
-		schemaNames: make(map[reflect.Type]string),
+		r:       r,
+		oapi:    doc,
+		schemas: newResponseSchemaRegistry(&doc.Components),
 	}
 }
 
@@ -288,6 +288,45 @@ func transformResponse[O any](out *O, w http.ResponseWriter) error {
 	return nil
 }
 
+func (r *Router) resolveResponseSchema[O any]() *RespSchema {
+	schema := newRespSchema()
+	schema.def.schemas = r.schemas
+
+	typ := reflect.TypeFor[O]()
+	baseType := indirectType(typ)
+	isPointer := typ.Kind() == reflect.Pointer
+
+	var instance reflect.Value
+	if isPointer {
+		instance = reflect.New(baseType)
+		schema.def.wrapper = structContext{typ: baseType, base: instance.Elem()}
+	} else {
+		instance = reflect.New(baseType).Elem()
+		schema.def.wrapper = structContext{typ: baseType, base: instance}
+	}
+
+	pointerInstance := instance
+	if !isPointer {
+		pointerInstance = instance.Addr()
+	}
+
+	if provider, ok := reflect.TypeAssert[responseSchemaProvider](pointerInstance); ok {
+		provider.applyResponseSchema(schema)
+	} else if provider, ok := reflect.TypeAssert[responseSchemaProvider](instance); ok {
+		provider.applyResponseSchema(schema)
+	}
+
+	schema.def.scanWrapperFields()
+
+	if definer, ok := reflect.TypeAssert[ResponseDefiner](pointerInstance); ok {
+		definer.DefineRespSchema(schema)
+	} else if definer, ok := reflect.TypeAssert[ResponseDefiner](instance); ok {
+		definer.DefineRespSchema(schema)
+	}
+
+	return schema
+}
+
 func (r *Router) addResponseFor[O any](operation *oaspec.Operation, op Operation) {
 	schema := r.resolveResponseSchema[O]()
 	if err := schema.Err(); err != nil {
@@ -307,12 +346,12 @@ func (r *Router) addResponseFor[O any](operation *oaspec.Operation, op Operation
 		status = http.StatusOK
 	}
 
-	if schema.state != nil && schema.state.description == "" {
+	if schema.def.description == "" {
 		description := http.StatusText(status)
 		if description == "" {
 			description = fmt.Sprintf("%d", status)
 		}
-		schema.state.description = description
+		schema.def.description = description
 	}
 	response := schema.ToResponse()
 
@@ -332,7 +371,7 @@ func responseComponentNameFor[O any]() string {
 	for typ.Kind() == reflect.Pointer {
 		typ = typ.Elem()
 	}
-	if typ == nil || typ.Name() == "" || strings.Contains(typ.Name(), "[") {
+	if typ.Name() == "" || strings.Contains(typ.Name(), "[") {
 		return ""
 	}
 

@@ -7,6 +7,7 @@ import (
 
 	"github.com/guregu/null/v6"
 	"github.com/samuelsih/golib/oaspec"
+	"github.com/samuelsih/golib/reflectx"
 )
 
 var (
@@ -139,4 +140,34 @@ func countValue(value int) null.Value[uint64] {
 		return null.Value[uint64]{}
 	}
 	return null.ValueFrom(uint64(value))
+}
+
+func withNullableSchema(schema *oaspec.Schema) *oaspec.Schema {
+	if schema.Ref != "" {
+		ref := *schema
+		return &oaspec.Schema{
+			AnyOf: []*oaspec.Schema{
+				&ref,
+				{Type: oaspec.Types{oaspec.TypeNull}},
+			},
+		}
+	}
+	if len(schema.Type) == 0 {
+		return schema
+	}
+	if !schema.Type.Has(oaspec.TypeNull) {
+		schema.Type = append(schema.Type, oaspec.TypeNull)
+	}
+	return schema
+}
+
+func isZeroSchema(schema *oaspec.Schema) bool {
+	return reflectx.IsEmptyValue(reflect.ValueOf(*schema))
+}
+
+func indirectType(t reflect.Type) reflect.Type {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	return t
 }

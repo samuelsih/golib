@@ -8,9 +8,11 @@ import (
 	"maps"
 	"mime"
 	"net/http"
+	"reflect"
 	"strings"
 	"time"
 
+	"github.com/samuelsih/golib/oaspec"
 	"github.com/samuelsih/golib/stringx"
 )
 
@@ -186,6 +188,55 @@ func (e ServeContentError) Error() string {
 	return msg + ": " + e.Detail
 }
 
+// OctetStreamResp writes an application/octet-stream response.
+type OctetStreamResp func(r *http.Request, ctx OctetStreamCtx) error
+
+func (r OctetStreamResp) WriteResponse(w http.ResponseWriter, req *http.Request) error {
+	if r == nil {
+		return nil
+	}
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+
+	if err := r(req, OctetStreamCtx{ResponseWriter: w, r: req}); err != nil {
+		return fmt.Errorf("oas: write octet stream response: %w", err)
+	}
+
+	return nil
+}
+
+// responseSchemaProvider is implemented by built-in responders to supply their
+// base content type and schema.
+type responseSchemaProvider interface {
+	applyResponseSchema(s *RespSchema)
+}
+
+func (NoopResp) applyResponseSchema(*RespSchema) {}
+
+func (JSONResp[T]) applyResponseSchema(s *RespSchema) {
+	s.setJSONBody(reflect.TypeFor[T]())
+}
+
+func (ByteResp) applyResponseSchema(s *RespSchema) {
+	s.setContent("application/octet-stream", oaspec.Binary())
+}
+
+func (StringResp) applyResponseSchema(s *RespSchema) {
+	s.setContent("text/plain", schemaForType(reflect.TypeFor[StringResp]()))
+}
+
+func (HTMLResp) applyResponseSchema(s *RespSchema) {
+	s.setContent("text/html", schemaForType(reflect.TypeFor[HTMLResp]()))
+}
+
+func (SSEResp) applyResponseSchema(s *RespSchema) {
+	s.setContent("text/event-stream", oaspec.String())
+}
+
+func (OctetStreamResp) applyResponseSchema(s *RespSchema) {
+	s.setContent("application/octet-stream", oaspec.Binary())
+}
+
 // serveContentWriter captures error responses from http.ServeContent without
 // committing them to the underlying writer.
 type serveContentWriter struct {
@@ -216,21 +267,4 @@ func (w *serveContentWriter) Write(p []byte) (int, error) {
 
 	w.committed = true
 	return w.ResponseWriter.Write(p)
-}
-
-// OctetStreamResp writes an application/octet-stream response.
-type OctetStreamResp func(r *http.Request, ctx OctetStreamCtx) error
-
-func (r OctetStreamResp) WriteResponse(w http.ResponseWriter, req *http.Request) error {
-	if r == nil {
-		return nil
-	}
-
-	w.Header().Set("Content-Type", "application/octet-stream")
-
-	if err := r(req, OctetStreamCtx{ResponseWriter: w, r: req}); err != nil {
-		return fmt.Errorf("oas: write octet stream response: %w", err)
-	}
-
-	return nil
 }

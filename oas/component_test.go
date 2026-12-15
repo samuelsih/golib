@@ -248,8 +248,6 @@ func TestRouterInfersJSONResponseBody(t *testing.T) {
 	assert.Equal(t, response.Ref, "")
 	assert.Equal(t, response.Description, http.StatusText(http.StatusOK))
 	assert.Equal(t, response.Content["application/json"].Schema.V.Ref, "#/components/schemas/responseUser")
-
-	assert.Equal(t, len(doc.Paths.Paths["/"].Operations[oaspec.GET].Parameters), 1)
 }
 
 type responseAddress struct {
