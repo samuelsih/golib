@@ -9,7 +9,7 @@ A collection of small, focused Go packages. Each package is a separate module.
 - [container/list](./container/list): generic doubly linked list
 - [cryptx](./cryptx): Argon2id password hashing (`Argon2EncodePassword`, `Argon2ComparePassword`, `Argon2DefaultParams`)
 - [httpx](./httpx): HTTP router with error-returning handlers and some builtin middleware
-- [oas](./oas): OpenAPI spec builder with an HTTP UI on top of [httpx](./httpx)
+- [websrv](./websrv): OpenAPI spec builder with an HTTP UI on top of [httpx](./httpx)
 - [reflectx](./reflectx): extra reflection utilities
 - [slogx](./slogx): extra slog utilities
 - [stringx](./stringx): extra string utilities

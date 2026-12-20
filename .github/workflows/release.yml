@@ -15,7 +15,7 @@ on:
       - "netx/v*"
       - "reflectx/v*"
       - "slicex/v*"
-      - "oas/v*"
+      - "websrv/v*"
       - "oaspec/v*"
       - "sqlmigration/v*"
       - "sqlmigration/pgx/v*"
