@@ -1,5 +1,7 @@
 package slicex
 
+import "iter"
+
 // Partitions splits s into consecutive chunks of at most size elements.
 // The final chunk may contain fewer than size elements.
 //
@@ -146,6 +148,21 @@ func Transform[T, U any](s []T, fn func(T) U) []U {
 	return out
 }
 
+// TransformSeq applies fn to every element of s and returns the results in order.
+// It returns nil if s or fn is nil.
+func TransformSeq[T, U any](s iter.Seq[T], fn func(T) U) []U {
+	if s == nil || fn == nil {
+		return nil
+	}
+
+	var out []U
+	for v := range s {
+		out = append(out, fn(v))
+	}
+
+	return out
+}
+
 // Filter returns a new slice containing the elements of s for which keep
 // reports true, preserving order. It returns nil if keep is nil.
 func Filter[T any](s []T, keep func(T) bool) []T {
@@ -163,9 +180,9 @@ func Filter[T any](s []T, keep func(T) bool) []T {
 	return out
 }
 
-// FilterInPlace returns the retained elements of s, reusing its backing array
-// and clearing the vacated tail; s must not be used afterwards.
-func FilterInPlace[T any](s []T, keep func(T) bool) []T {
+// FilterReuse filters s in place and returns the retained elements, reusing its
+// backing array and clearing the vacated tail; s must not be used afterwards.
+func FilterReuse[T any](s []T, keep func(T) bool) []T {
 	if len(s) == 0 || keep == nil {
 		return nil
 	}
@@ -178,6 +195,23 @@ func FilterInPlace[T any](s []T, keep func(T) bool) []T {
 	}
 
 	clear(s[len(out):])
+
+	return out
+}
+
+// FilterSeq returns the elements of s for which keep reports true, in order.
+// It returns nil if s or keep is nil.
+func FilterSeq[T any](s iter.Seq[T], keep func(T) bool) []T {
+	if s == nil || keep == nil {
+		return nil
+	}
+
+	var out []T
+	for v := range s {
+		if keep(v) {
+			out = append(out, v)
+		}
+	}
 
 	return out
 }

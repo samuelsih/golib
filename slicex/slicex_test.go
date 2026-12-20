@@ -1,6 +1,8 @@
 package slicex
 
 import (
+	"iter"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -196,6 +198,32 @@ func TestTransform(t *testing.T) {
 	})
 }
 
+func TestTransformSeq(t *testing.T) {
+	tests := []struct {
+		name string
+		s    iter.Seq[int]
+		want []string
+	}{
+		{name: "nil seq"},
+		{name: "empty", s: slices.Values([]int{})},
+		{name: "values", s: slices.Values([]int{1, 2, 3}), want: []string{"1", "2", "3"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := TransformSeq(tt.s, strconv.Itoa)
+			assert.Equal(t, got, tt.want)
+		})
+	}
+
+	t.Run("nil fn", func(t *testing.T) {
+		var fn func(int) string
+
+		got := TransformSeq(slices.Values([]int{1}), fn)
+		assert.Nil(t, got)
+	})
+}
+
 func TestFilter(t *testing.T) {
 	even := func(v int) bool { return v%2 == 0 }
 
@@ -234,7 +262,38 @@ func TestFilter(t *testing.T) {
 	})
 }
 
-func TestFilterInPlace(t *testing.T) {
+func TestFilterSeq(t *testing.T) {
+	even := func(v int) bool { return v%2 == 0 }
+
+	tests := []struct {
+		name string
+		s    iter.Seq[int]
+		want []int
+	}{
+		{name: "nil seq"},
+		{name: "empty", s: slices.Values([]int{})},
+		{name: "none match", s: slices.Values([]int{1, 3, 5})},
+		{name: "all match", s: slices.Values([]int{2, 4}), want: []int{2, 4}},
+		{name: "some match", s: slices.Values([]int{1, 2, 3, 4, 5}), want: []int{2, 4}},
+		{name: "order preserved", s: slices.Values([]int{4, 1, 2, 3}), want: []int{4, 2}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := FilterSeq(tt.s, even)
+			assert.Equal(t, got, tt.want)
+		})
+	}
+
+	t.Run("nil fn", func(t *testing.T) {
+		var fn func(int) bool
+
+		got := FilterSeq(slices.Values([]int{1}), fn)
+		assert.Nil(t, got)
+	})
+}
+
+func TestFilterReuse(t *testing.T) {
 	even := func(v int) bool { return v%2 == 0 }
 
 	tests := []struct {
@@ -251,33 +310,33 @@ func TestFilterInPlace(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := FilterInPlace(tt.s, even)
+			got := FilterReuse(tt.s, even)
 			assert.Equal(t, got, tt.want)
 		})
 	}
 
 	t.Run("shares backing array", func(t *testing.T) {
-		s := []int{1, 2, 3, 4}
+		base := []int{1, 2, 3, 4}
 
-		got := FilterInPlace(s, even)
+		got := FilterReuse(base, even)
 		assert.Equal(t, got, []int{2, 4})
 
 		got[0] = 99
-		assert.Equal(t, s[0], 99)
+		assert.Equal(t, base[0], 99)
 	})
 
 	t.Run("clears vacated tail", func(t *testing.T) {
-		s := []string{"a", "bb", "c", "dd"}
+		base := []string{"a", "bb", "c", "dd"}
 
-		got := FilterInPlace(s, func(v string) bool { return len(v) == 1 })
+		got := FilterReuse(base, func(v string) bool { return len(v) == 1 })
 		assert.Equal(t, got, []string{"a", "c"})
-		assert.Equal(t, s[2:], []string{"", ""})
+		assert.Equal(t, base[2:], []string{"", ""})
 	})
 
 	t.Run("nil fn", func(t *testing.T) {
 		var fn func(int) bool
 
-		got := FilterInPlace([]int{1}, fn)
+		got := FilterReuse([]int{1}, fn)
 		assert.Nil(t, got)
 	})
 }
